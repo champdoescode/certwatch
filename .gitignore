@@ -33,6 +33,11 @@ frontend/.env.local
 # Personal how-to notes (not shared via git)
 .local-notes/
 
+# Local document helpers (machine-specific paths / generated preview)
+_build_docx.py
+_build_docx_from_template.py
+_pdf_preview/
+
 # IDE / OS
 .idea/
 .vscode/
