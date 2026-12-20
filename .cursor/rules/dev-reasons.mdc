@@ -1,0 +1,49 @@
+---
+description: Keep local design/implementation reasons in .dev-reasons/ and update them when decisions change
+alwaysApply: true
+---
+
+# Development Reasons Log
+
+Maintain why we built or changed something in `.dev-reasons/` (gitignored, local only).
+
+## When to write or update
+
+- After a meaningful design choice, approach, trade-off, or non-obvious implementation.
+- Skip tiny typo/format-only edits with no decision behind them.
+- Prefer updating an existing topic file over creating a duplicate.
+
+## File layout
+
+- One Markdown file per topic or area (e.g. `.dev-reasons/policies-engine.md`).
+- Name files after the concern, not the ticket number.
+- Newest entry at the bottom of the file.
+
+## Entry format
+
+```markdown
+## YYYY-MM-DD — short title
+
+**Decision:** what we chose
+**Why:** the reason (constraints, alternatives considered, risk)
+**Touches:** paths or modules involved
+```
+
+## When a later change revises an earlier decision
+
+Do not delete the old entry. Append a new entry that makes the supersession explicit:
+
+```markdown
+## YYYY-MM-DD — short title (revises earlier decision)
+
+**Previously:** what we had decided and why (brief)
+**Now:** what we changed to
+**Why the change:** what new need forced the old approach to change
+**Touches:** paths or modules involved
+```
+
+## Agent behaviour
+
+- After finishing such work, create or update the matching file under `.dev-reasons/` in the same turn.
+- If an existing reason is affected, append a revises entry; never silently overwrite history.
+- Do not commit `.dev-reasons/`; it stays local via `.gitignore`.

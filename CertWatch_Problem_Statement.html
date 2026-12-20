@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CertWatch — Certificate & Token Expiry Tracker</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 18mm 22mm 18mm;
+  }
+
+  * { box-sizing: border-box; }
+
+  :root {
+    --heading-blue: #0F4761;
+    --body: #000000;
+    --muted: #808080;
+  }
+
+  body {
+    font-family: Arial, "Liberation Sans", Helvetica, sans-serif;
+    font-size: 11pt;
+    line-height: 1.45;
+    color: var(--body);
+    margin: 0;
+    padding: 0;
+  }
+
+  h1 {
+    font-size: 23pt;
+    font-weight: 700;
+    color: var(--heading-blue);
+    margin: 0 0 18px 0;
+    text-align: left;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: 22pt;
+    font-weight: 700;
+    color: var(--heading-blue);
+    margin: 22px 0 10px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 18pt;
+    font-weight: 700;
+    color: var(--heading-blue);
+    margin: 16px 0 8px 0;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 14pt;
+    font-weight: 700;
+    color: var(--heading-blue);
+    margin: 12px 0 6px 0;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 0 0 10px 0;
+  }
+
+  ul, ol {
+    margin: 0 0 12px 0;
+    padding-left: 22px;
+  }
+
+  li {
+    margin: 0 0 4px 0;
+  }
+
+  strong { font-weight: 700; }
+
+  code, .mono {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10pt;
+  }
+
+  pre {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9.5pt;
+    background: #f5f5f5;
+    border: 1px solid #ddd;
+    padding: 10px 12px;
+    margin: 8px 0 14px 0;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 14px 0;
+    font-size: 10pt;
+    page-break-inside: avoid;
+  }
+
+  th, td {
+    border: 1px solid #333;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background: #efefef;
+    font-weight: 700;
+  }
+
+  .section {
+    page-break-inside: auto;
+  }
+
+  .keep {
+    page-break-inside: avoid;
+  }
+</style>
+</head>
+<body>
+
+<h1>CertWatch — Certificate & Token Expiry Tracker</h1>
+
+<div class="section">
+<h2>Project Description</h2>
+<p>CertWatch is a console-based application (Python + OOP + SQLite) designed to help software and IT teams track certificates, API tokens, and client secrets before they expire — with clear ownership, environment visibility, and renewal history.</p>
+<p>The system addresses common real-world operational challenges such as:</p>
+<ul>
+  <li>Certificates and tokens expiring without advance warning</li>
+  <li>Ownership details scattered across spreadsheets, chat messages, and personal notes</li>
+  <li>Uncertainty about which environment (dev / qa / prod) is affected</li>
+  <li>Late discovery of expiry only after an outage, failed deployment, or broken integration</li>
+  <li>No simple view of what is due soon versus already overdue</li>
+  <li>Renewal history that is missing or hard to reconstruct</li>
+</ul>
+<p>The application acts as a centralized expiry and ownership layer. It does <strong>not</strong> store secret values and does <strong>not</strong> perform live token validation. It tracks <strong>metadata only</strong> (name, type, environment, owner, expiry date, service, notes) so teams can plan renewals before something breaks.</p>
+<p>This project is intentionally designed to demonstrate real-world engineering concepts involving:</p>
+<ul>
+  <li>Object-oriented design and SOLID principles</li>
+  <li>Relational data modeling (owners, assets, renewals)</li>
+  <li>Rule-based due / overdue classification</li>
+  <li>Layered, extensible architecture</li>
+  <li>Clean code practices</li>
+  <li>Optional future integration with cloud secret stores (e.g. Azure Key Vault) for metadata sync</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Business Problem Statement</h2>
+<p>In software teams, certificates, API tokens, and client secrets expire on fixed dates, but ownership and expiry details are usually tracked in spreadsheets, chat messages, or personal notes. Because there is no centralized system, teams often discover expiry only after an outage, failed deployment, or broken integration.</p>
+<p>People who manage technical credentials frequently face issues such as:</p>
+<ol>
+  <li>Expiry dates live in multiple places and get outdated quickly</li>
+  <li>It is unclear who owns a certificate, token, or client secret</li>
+  <li>Teams cannot see which assets are already overdue</li>
+  <li>Assets due within the next few days are not highlighted early enough</li>
+  <li>Environment impact (prod vs qa vs dev) is not obvious at a glance</li>
+  <li>Renewal is done, but the old expiry and renewal note are not recorded</li>
+  <li>Ownership changes after team moves, but the tracker is never updated</li>
+  <li>Secret values should never be stored in a side tool, so teams avoid using informal trackers</li>
+</ol>
+<p>This application solves these problems by providing a simple console tracker for expiry metadata, ownership, due/overdue visibility, renewal logging, and basic reporting — without storing any secret values.</p>
+</div>
+
+<div class="section">
+<h2>User Roles</h2>
+<h3>1. Operator (Primary User)</h3>
+<p>The IT / platform / security team member who maintains the expiry register. Version 1 is a single-operator console app and does not include login; authentication is planned as future scope.</p>
+<h4>Permissions</h4>
+<ul>
+  <li>Register and manage owners</li>
+  <li>Register and update asset metadata (no secret values)</li>
+  <li>View assets that are due soon or overdue</li>
+  <li>Renew an asset and record the new expiry</li>
+  <li>Reassign ownership</li>
+  <li>Load demo data for local testing</li>
+  <li>Generate summary reports by owner and environment</li>
+</ul>
+</div>
+
+<div class="section keep">
+<h2>Application Modules</h2>
+<table>
+  <thead>
+    <tr><th>Module</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Owner Management</td><td>Register and list people/teams responsible for assets</td></tr>
+    <tr><td>Asset Registry</td><td>Maintain certificate / API token / client secret metadata</td></tr>
+    <tr><td>Expiry Classification Engine</td><td>Mark assets as OK, due soon, or overdue based on rules</td></tr>
+    <tr><td>Renewal Management</td><td>Record old expiry, new expiry, renewed-on date, and note</td></tr>
+    <tr><td>Ownership Reassignment</td><td>Move an asset to a different owner</td></tr>
+    <tr><td>Reporting &amp; Summary</td><td>Show counts and lists by owner, environment, and expiry status</td></tr>
+    <tr><td>Demo Seed</td><td>Load sample owners and assets for local demos</td></tr>
+    <tr><td>Data Access Layer</td><td>Persist data in SQLite through repository abstractions</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Application Flow</h2>
+
+<h3>Application Launch Flow</h3>
+<ol>
+  <li>Operator launches the application (<span class="mono">python main.py</span> / equivalent)</li>
+  <li>System initializes the SQLite database and tables if needed</li>
+  <li>Console menu is displayed</li>
+  <li>Operator chooses an action by number</li>
+  <li>Exit option closes the application gracefully</li>
+</ol>
+
+<h3>Owner Management Flow</h3>
+<ol>
+  <li>Operator chooses Add Owner</li>
+  <li>Enters:
+    <ol type="a">
+      <li>Name</li>
+      <li>Email</li>
+    </ol>
+  </li>
+  <li>System validates:
+    <ol type="a">
+      <li>Name is not empty</li>
+      <li>Email is unique and valid format</li>
+    </ol>
+  </li>
+  <li>Owner is saved and confirmation is shown</li>
+</ol>
+
+<h3>Asset Registration Flow</h3>
+<ol>
+  <li>Operator chooses Add Asset</li>
+  <li>Enters:
+    <ol type="a">
+      <li>Name</li>
+      <li>Asset type (<span class="mono">certificate</span> / <span class="mono">api_token</span> / <span class="mono">client_secret</span>)</li>
+      <li>Environment (<span class="mono">dev</span> / <span class="mono">qa</span> / <span class="mono">prod</span>)</li>
+      <li>Expiry date (<span class="mono">YYYY-MM-DD</span>)</li>
+      <li>Owner</li>
+      <li>Service name</li>
+      <li>Optional notes (<strong>no secret values</strong>)</li>
+    </ol>
+  </li>
+  <li>System validates asset rules</li>
+  <li>Asset is saved with lifecycle status <span class="mono">active</span></li>
+  <li>Confirmation is shown</li>
+</ol>
+
+<h3>Due / Overdue Review Flow</h3>
+<ol>
+  <li>Operator chooses Due Soon or Overdue view</li>
+  <li>System loads assets with lifecycle status <span class="mono">active</span> (MVP creates all assets as <span class="mono">active</span>; deactivate is future scope)</li>
+  <li>Expiry Classification Engine applies threshold rules and computes expiry status</li>
+  <li>Matching assets are displayed with:
+    <ol type="a">
+      <li>Name</li>
+      <li>Type</li>
+      <li>Environment</li>
+      <li>Owner</li>
+      <li>Expiry date</li>
+      <li>Days remaining / days overdue</li>
+      <li>Expiry status (<span class="mono">OK</span> / <span class="mono">DUE_SOON</span> / <span class="mono">OVERDUE</span>)</li>
+    </ol>
+  </li>
+</ol>
+
+<h3>Renewal Flow</h3>
+<ol>
+  <li>Operator selects Renew Asset</li>
+  <li>Chooses the asset</li>
+  <li>Enters new expiry date and optional note</li>
+  <li>System:
+    <ol type="a">
+      <li>Stores old expiry and new expiry in <span class="mono">renewals</span></li>
+      <li>Updates the asset’s current expiry date</li>
+      <li>Records renewed-on date</li>
+    </ol>
+  </li>
+  <li>Confirmation and updated expiry status are shown</li>
+</ol>
+
+<h3>Reassignment Flow</h3>
+<ol>
+  <li>Operator selects Reassign Ownership</li>
+  <li>Chooses asset and new owner</li>
+  <li>System validates that the owner exists</li>
+  <li>Asset <span class="mono">owner_id</span> is updated to the new owner</li>
+  <li>Confirmation is shown (renewal history is unchanged; ownership-change audit log is future scope)</li>
+</ol>
+
+<h3>Reporting Flow</h3>
+<ol>
+  <li>Operator chooses Summary / Report</li>
+  <li>System calculates:
+    <ol type="a">
+      <li>Total assets</li>
+      <li>Overdue count</li>
+      <li>Due-soon count</li>
+      <li>OK count</li>
+      <li>Breakdown by environment</li>
+      <li>Breakdown by owner</li>
+    </ol>
+  </li>
+  <li>Report is displayed in the console</li>
+</ol>
+
+<h3>Demo Seed Flow</h3>
+<ol>
+  <li>Operator chooses Load Demo Data</li>
+  <li>System inserts sample owners and assets with relative expiry dates</li>
+  <li>Operator can immediately demo due-soon, overdue, renew, and report flows</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>Main Features</h2>
+
+<h3>1. Owner Registry</h3>
+<p>Operators can:</p>
+<ul>
+  <li>Add owners (name + email)</li>
+  <li>List owners</li>
+  <li>Use owners when registering or reassigning assets</li>
+</ul>
+
+<h3>2. Asset Metadata Tracking</h3>
+<p>Operators can track:</p>
+<ul>
+  <li>Certificates</li>
+  <li>API tokens</li>
+  <li>Client secrets</li>
+</ul>
+<p>For each asset, the system stores only safe metadata:</p>
+<ul>
+  <li>Name</li>
+  <li>Type</li>
+  <li>Environment</li>
+  <li>Expiry date</li>
+  <li>Owner</li>
+  <li>Service name</li>
+  <li>Notes</li>
+  <li>Lifecycle status (<span class="mono">active</span> in MVP)</li>
+</ul>
+<p><strong>Secret values are never accepted or stored.</strong></p>
+<p>Expiry status (<span class="mono">OK</span> / <span class="mono">DUE_SOON</span> / <span class="mono">OVERDUE</span>) is <strong>computed</strong> from the expiry date — it is not stored as a separate editable field.</p>
+
+<h3>3. Due Soon &amp; Overdue Visibility</h3>
+<p>The application highlights:</p>
+<ul>
+  <li>Assets already past expiry (overdue)</li>
+  <li>Assets approaching expiry within a configured threshold (due soon)</li>
+  <li>Healthy assets that are still within safe window</li>
+</ul>
+
+<h3>4. Renewal History</h3>
+<p>When an asset is renewed, the system records:</p>
+<ul>
+  <li>Old expiry date</li>
+  <li>New expiry date</li>
+  <li>Renewed-on date</li>
+  <li>Optional note</li>
+</ul>
+<p>This creates an auditable renewal trail without storing credentials.</p>
+
+<h3>5. Ownership Accountability</h3>
+<p>The system supports:</p>
+<ul>
+  <li>Clear owner assignment at registration</li>
+  <li>Later reassignment when responsibility changes</li>
+  <li>Owner-based reporting</li>
+</ul>
+
+<h3>6. Environment-Aware Reporting</h3>
+<p>Operators can see:</p>
+<ul>
+  <li>What is expiring in prod vs qa vs dev</li>
+  <li>Which owner has the most overdue / due-soon assets</li>
+  <li>A simple operational summary for standup or handover</li>
+</ul>
+
+<h3>7. Demo Data for Local Testing</h3>
+<p>The application can load fake-but-realistic metadata so the full flow can be demonstrated without company secrets.</p>
+</div>
+
+<div class="section">
+<h2>Functional Requirements</h2>
+
+<h3>Module 1 — Owner Management</h3>
+<h4>Features</h4>
+<ul>
+  <li>Add owner</li>
+  <li>List owners</li>
+  <li>Prevent duplicate email</li>
+</ul>
+<h4>Fields</h4>
+<ul>
+  <li><span class="mono">id</span></li>
+  <li><span class="mono">name</span></li>
+  <li><span class="mono">email</span> (unique)</li>
+</ul>
+<h4>Console Operations</h4>
+<ul>
+  <li>Add Owner</li>
+  <li>List Owners</li>
+</ul>
+
+<h3>Module 2 — Asset Registry</h3>
+<h4>Features</h4>
+<ul>
+  <li>Add asset metadata</li>
+  <li>List assets</li>
+  <li>Update asset details (safe fields only: name, type, environment, expiry date, owner, service name, notes)</li>
+  <li>Store lifecycle status (<span class="mono">active</span> by default in MVP; deactivate/delete is future scope)</li>
+</ul>
+<h4>Asset Types</h4>
+<ul>
+  <li><span class="mono">certificate</span></li>
+  <li><span class="mono">api_token</span></li>
+  <li><span class="mono">client_secret</span></li>
+</ul>
+<h4>Environments</h4>
+<ul>
+  <li><span class="mono">dev</span></li>
+  <li><span class="mono">qa</span></li>
+  <li><span class="mono">prod</span></li>
+</ul>
+<h4>Fields</h4>
+<ul>
+  <li><span class="mono">id</span></li>
+  <li><span class="mono">name</span></li>
+  <li><span class="mono">asset_type</span></li>
+  <li><span class="mono">environment</span></li>
+  <li><span class="mono">expiry_date</span> (<span class="mono">YYYY-MM-DD</span>)</li>
+  <li><span class="mono">owner_id</span></li>
+  <li><span class="mono">service_name</span></li>
+  <li><span class="mono">notes</span></li>
+  <li><span class="mono">status</span> (lifecycle status; default <span class="mono">active</span>)</li>
+</ul>
+<h4>Note on “status”</h4>
+<ul>
+  <li><strong>Lifecycle status</strong> (<span class="mono">status</span> column): whether the asset is still tracked — MVP value is always <span class="mono">active</span></li>
+  <li><strong>Expiry status</strong> (computed): <span class="mono">OK</span> / <span class="mono">DUE_SOON</span> / <span class="mono">OVERDUE</span> from the expiry date via the classification engine</li>
+</ul>
+<h4>Console Operations</h4>
+<ul>
+  <li>Add Asset</li>
+  <li>List Assets</li>
+  <li>View Asset Detail</li>
+  <li>Update Asset</li>
+</ul>
+<h4>Validation Rules</h4>
+<ul>
+  <li>Name must not be empty</li>
+  <li>Service name must not be empty</li>
+  <li>Asset type must be one of the allowed values</li>
+  <li>Environment must be one of the allowed values</li>
+  <li>Expiry date must be a valid <span class="mono">YYYY-MM-DD</span></li>
+  <li>Owner must exist</li>
+  <li>Notes must not contain secret-like values if a basic guard is enabled (optional)</li>
+  <li>Secret value fields are intentionally not part of the schema</li>
+</ul>
+
+<h3>Module 3 — Expiry Classification Engine</h3>
+<h4>Features</h4>
+<ul>
+  <li>Calculate days remaining / days overdue</li>
+  <li>Classify each asset as <span class="mono">OK</span>, <span class="mono">DUE_SOON</span>, or <span class="mono">OVERDUE</span></li>
+  <li>List due-soon assets</li>
+  <li>List overdue assets</li>
+</ul>
+<h4>Default Threshold</h4>
+<ul>
+  <li>Due soon = expiry within the next <strong>14 days</strong> (configurable constant)</li>
+</ul>
+<h4>Classification (expiry status)</h4>
+<table>
+  <thead>
+    <tr><th>Condition</th><th>Expiry Status</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><span class="mono">expiry_date &lt; today</span></td><td><span class="mono">OVERDUE</span></td></tr>
+    <tr><td><span class="mono">today &lt;= expiry_date &lt;= today + threshold</span></td><td><span class="mono">DUE_SOON</span></td></tr>
+    <tr><td><span class="mono">expiry_date &gt; today + threshold</span></td><td><span class="mono">OK</span></td></tr>
+  </tbody>
+</table>
+<h4>Console Operations</h4>
+<ul>
+  <li>View Due Soon</li>
+  <li>View Overdue</li>
+</ul>
+
+<h3>Module 4 — Renewal Management</h3>
+<h4>Features</h4>
+<ul>
+  <li>Renew asset</li>
+  <li>Store renewal history</li>
+  <li>Update current expiry on the asset</li>
+</ul>
+<h4>Fields (<span class="mono">renewals</span>)</h4>
+<ul>
+  <li><span class="mono">id</span></li>
+  <li><span class="mono">asset_id</span></li>
+  <li><span class="mono">old_expiry_date</span></li>
+  <li><span class="mono">new_expiry_date</span></li>
+  <li><span class="mono">renewed_on</span></li>
+  <li><span class="mono">note</span></li>
+</ul>
+<h4>Console Operations</h4>
+<ul>
+  <li>Renew Asset</li>
+  <li>View Renewal History (optional in MVP)</li>
+</ul>
+<h4>Validation Rules</h4>
+<ul>
+  <li>Asset must exist</li>
+  <li>New expiry date must be valid</li>
+  <li>New expiry date must be later than the old expiry date</li>
+</ul>
+
+<h3>Module 5 — Ownership Reassignment</h3>
+<h4>Features</h4>
+<ul>
+  <li>Change the current owner of an existing asset</li>
+  <li>Leave existing renewal history unchanged</li>
+  <li>Ownership-change audit trail is future scope (not part of MVP)</li>
+</ul>
+<h4>Console Operations</h4>
+<ul>
+  <li>Reassign Owner</li>
+</ul>
+
+<h3>Module 6 — Reporting &amp; Summary</h3>
+<h4>Features</h4>
+<ul>
+  <li>Total assets</li>
+  <li>Overdue count</li>
+  <li>Due-soon count</li>
+  <li>OK count</li>
+  <li>Count by environment</li>
+  <li>Count / list by owner</li>
+</ul>
+<h4>Console Operations</h4>
+<ul>
+  <li>Summary Report</li>
+  <li>Report by Owner</li>
+  <li>Report by Environment</li>
+</ul>
+<h4>Example Summary Output</h4>
+<pre>Total assets: 4
+Overdue: 1
+Due soon: 2
+OK: 1
+
+By environment:
+  prod: 3
+  qa: 1
+
+By owner:
+  Alice Platform: 2
+  Bob Security: 1
+  Cara Payments: 1</pre>
+
+<h3>Module 7 — Demo Seed</h3>
+<h4>Features</h4>
+<ul>
+  <li>Insert sample owners</li>
+  <li>Insert sample assets with relative dates</li>
+  <li>Support local demos without real credentials</li>
+</ul>
+<h4>Sample Owners</h4>
+<table>
+  <thead>
+    <tr><th>Name</th><th>Email</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Alice Platform</td><td>alice@example.com</td></tr>
+    <tr><td>Bob Security</td><td>bob@example.com</td></tr>
+    <tr><td>Cara Payments</td><td>cara@example.com</td></tr>
+  </tbody>
+</table>
+<h4>Sample Assets</h4>
+<table>
+  <thead>
+    <tr><th>Name</th><th>Type</th><th>Env</th><th>Expiry</th><th>Owner</th><th>Service</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>api.company.com TLS</td><td>certificate</td><td>prod</td><td>today + 12 days</td><td>Alice</td><td>edge-gateway</td></tr>
+    <tr><td>GitHub Actions deploy token</td><td>api_token</td><td>prod</td><td>today - 3 days</td><td>Bob</td><td>ci-cd</td></tr>
+    <tr><td>Payment gateway client secret</td><td>client_secret</td><td>prod</td><td>today + 40 days</td><td>Cara</td><td>payments-api</td></tr>
+    <tr><td>staging.internal TLS</td><td>certificate</td><td>qa</td><td>today + 5 days</td><td>Alice</td><td>staging-portal</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Data Model (SQLite)</h2>
+
+<h3>Table: <span class="mono">owners</span></h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><span class="mono">id</span></td><td>INTEGER PK</td><td>Auto id</td></tr>
+    <tr><td><span class="mono">name</span></td><td>TEXT</td><td>Person / team name</td></tr>
+    <tr><td><span class="mono">email</span></td><td>TEXT UNIQUE</td><td>Contact email</td></tr>
+  </tbody>
+</table>
+
+<h3>Table: <span class="mono">assets</span></h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><span class="mono">id</span></td><td>INTEGER PK</td><td>Auto id</td></tr>
+    <tr><td><span class="mono">name</span></td><td>TEXT</td><td>Asset display name</td></tr>
+    <tr><td><span class="mono">asset_type</span></td><td>TEXT</td><td><span class="mono">certificate</span> / <span class="mono">api_token</span> / <span class="mono">client_secret</span></td></tr>
+    <tr><td><span class="mono">environment</span></td><td>TEXT</td><td><span class="mono">dev</span> / <span class="mono">qa</span> / <span class="mono">prod</span></td></tr>
+    <tr><td><span class="mono">expiry_date</span></td><td>TEXT</td><td><span class="mono">YYYY-MM-DD</span></td></tr>
+    <tr><td><span class="mono">owner_id</span></td><td>INTEGER FK</td><td>Responsible owner</td></tr>
+    <tr><td><span class="mono">service_name</span></td><td>TEXT</td><td>Related service</td></tr>
+    <tr><td><span class="mono">notes</span></td><td>TEXT</td><td>Optional note (no secrets)</td></tr>
+    <tr><td><span class="mono">status</span></td><td>TEXT</td><td>Lifecycle status; default <span class="mono">active</span> (deactivate is future scope)</td></tr>
+  </tbody>
+</table>
+
+<h3>Table: <span class="mono">renewals</span></h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><span class="mono">id</span></td><td>INTEGER PK</td><td>Auto id</td></tr>
+    <tr><td><span class="mono">asset_id</span></td><td>INTEGER FK</td><td>Renewed asset</td></tr>
+    <tr><td><span class="mono">old_expiry_date</span></td><td>TEXT</td><td>Previous expiry</td></tr>
+    <tr><td><span class="mono">new_expiry_date</span></td><td>TEXT</td><td>Updated expiry</td></tr>
+    <tr><td><span class="mono">renewed_on</span></td><td>TEXT</td><td>Renewal date</td></tr>
+    <tr><td><span class="mono">note</span></td><td>TEXT</td><td>Optional note</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Complexity Level 1</h2>
+<h3>Smart Rules &amp; Expiry Engine</h3>
+<h4>Objective</h4>
+<p>Enhance the system with:</p>
+<ul>
+  <li>Rule-based validations</li>
+  <li>Due / overdue classification</li>
+  <li>Renewal and ownership workflows</li>
+  <li>Clear operational reporting</li>
+</ul>
+
+<h3>Rules</h3>
+<h4>1. Expiry Threshold Rules</h4>
+<ul>
+  <li>Mark asset <span class="mono">DUE_SOON</span> when expiry is within N days (default 14)</li>
+  <li>Mark asset <span class="mono">OVERDUE</span> when expiry date is before today</li>
+  <li>Keep threshold as a named constant (no magic numbers)</li>
+</ul>
+
+<h4>2. Asset Validation Rules</h4>
+<ul>
+  <li>Owner must exist before asset creation / reassignment</li>
+  <li>Asset type and environment must be from allowed enums</li>
+  <li>Expiry date format must be <span class="mono">YYYY-MM-DD</span></li>
+  <li>Asset name and service name must not be empty</li>
+</ul>
+
+<h4>3. Renewal Rules</h4>
+<ul>
+  <li>New expiry must be after old expiry</li>
+  <li>Every renewal must write a <span class="mono">renewals</span> history row</li>
+  <li>Current asset expiry must update only after a successful renewal write</li>
+</ul>
+
+<h4>4. Safety Rules</h4>
+<ul>
+  <li>No column or input field for secret / token / password values</li>
+  <li>Notes are for operational comments only (example: “rotate before Friday release”)</li>
+  <li>Demo seed must use fake metadata only</li>
+</ul>
+
+<h4>Expected Design</h4>
+<pre>IExpiryPolicy
+├── DefaultExpiryPolicy
+└── StrictExpiryPolicy
+
+IAssetRepository
+├── SqliteAssetRepository
+└── InMemoryAssetRepository
+
+IOwnerRepository
+└── SqliteOwnerRepository
+
+IRenewalRepository
+└── SqliteRenewalRepository</pre>
+<ul>
+  <li><span class="mono">DefaultExpiryPolicy</span> / <span class="mono">StrictExpiryPolicy</span>: same interface, different due-soon thresholds (Strategy pattern)</li>
+  <li><span class="mono">SqliteAssetRepository</span> / <span class="mono">InMemoryAssetRepository</span>: same interface; in-memory used for unit tests</li>
+  <li>MVP runtime still uses SQLite + default policy; extra implementations exist to demonstrate polymorphism cleanly</li>
+</ul>
+<p>Business services should depend only on abstractions.</p>
+<p>Example:</p>
+<pre>AssetService -&gt; IAssetRepository, IOwnerRepository, IExpiryPolicy
+RenewalService -&gt; IAssetRepository, IRenewalRepository
+ReportService -&gt; IAssetRepository, IExpiryPolicy</pre>
+</div>
+
+<div class="section">
+<h2>Complexity Level 2</h2>
+<h3>Cloud Metadata Sync (Optional / Future Enhancement)</h3>
+<h4>Objective</h4>
+<p>Enhance the system by syncing <strong>expiry metadata</strong> from a cloud secret store (for example Azure Key Vault), without storing secret values and without live token validation.</p>
+
+<h3>Sync Features</h3>
+<ol>
+  <li><strong>Import certificate / secret metadata</strong>
+    <ul>
+      <li>Name</li>
+      <li>Enabled / disabled status</li>
+      <li>Expiry date</li>
+      <li>Last synced timestamp</li>
+    </ul>
+  </li>
+  <li><strong>Verify status (metadata only)</strong>
+    <ul>
+      <li><span class="mono">ok</span></li>
+      <li><span class="mono">missing</span></li>
+      <li><span class="mono">disabled</span></li>
+      <li><span class="mono">expired</span></li>
+    </ul>
+  </li>
+  <li><strong>Sync error handling</strong>
+    <ul>
+      <li>Record sync failures clearly</li>
+      <li>Keep local manual assets intact</li>
+    </ul>
+  </li>
+</ol>
+
+<h4>Important Scope Boundary</h4>
+<table>
+  <thead>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Read expiry / enabled metadata</td><td>Store secret values</td></tr>
+    <tr><td>Map cloud items to local assets</td><td>Decrypt or print secrets</td></tr>
+    <tr><td>Show sync status</td><td>Live API call using the real token to “validate” it</td></tr>
+  </tbody>
+</table>
+
+<h4>Expected Design</h4>
+<pre>ISecretStoreClient
+├── AzureKeyVaultClient
+└── MockSecretStoreClient</pre>
+<p>Provider selected by configuration / environment variables.</p>
+
+<h4>Azure Prerequisites (if enabled later)</h4>
+<ul>
+  <li>Azure tenant + App Registration</li>
+  <li>Key Vault access</li>
+  <li>Permissions to list certificates / secrets metadata</li>
+  <li>Local config via environment variables (never hard-coded secrets)</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Design Expectation</h2>
+<h3>Object-Oriented Design</h3>
+<table>
+  <thead>
+    <tr><th>Concept</th><th>Where it appears</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Abstraction</td><td><span class="mono">IOwnerRepository</span>, <span class="mono">IAssetRepository</span>, <span class="mono">IRenewalRepository</span>, <span class="mono">IExpiryPolicy</span></td></tr>
+    <tr><td>Encapsulation</td><td>Expiry status is calculated inside policy methods, not scattered as if-else in the UI</td></tr>
+    <tr><td>Inheritance</td><td><span class="mono">BaseRepository</span> shared by SQLite repository classes (common connection/query helpers)</td></tr>
+    <tr><td>Polymorphism</td><td><span class="mono">DefaultExpiryPolicy</span> vs <span class="mono">StrictExpiryPolicy</span>; <span class="mono">SqliteAssetRepository</span> vs <span class="mono">InMemoryAssetRepository</span> without changing menu/service code</td></tr>
+  </tbody>
+</table>
+
+<h3>Layered Architecture</h3>
+<pre>Console UI (menu)
+    -&gt; Services (OwnerService, AssetService, RenewalService, ReportService)
+        -&gt; Repositories / Policies
+            -&gt; SQLite</pre>
+</div>
+
+<div class="section">
+<h2>Solution Requirements</h2>
+<p>The solution must include:</p>
+<ol>
+  <li>Console-based application with a clear menu-driven flow</li>
+  <li>Relational SQL database (SQLite)</li>
+  <li>Layered architecture (UI → Service → Repository)</li>
+  <li>Object-oriented design covering abstraction, encapsulation, inheritance, and polymorphism</li>
+  <li>SOLID principles implementation</li>
+  <li>Clean code practices (clear naming, small functions, constants instead of magic numbers)</li>
+  <li>Design patterns where useful: Repository, Strategy (expiry policy), Factory (optional)</li>
+  <li>Rule-based due / overdue classification</li>
+  <li>Renewal history tracking</li>
+  <li>Demo seed data for local testing</li>
+  <li>Git-based development workflow</li>
+  <li>No storage of secret values at any point</li>
+</ol>
+</div>
+
+<div class="section">
+<h2>Future Scope</h2>
+<h3>Optional (if time permits before the demo)</h3>
+<ul>
+  <li>Configurable due-soon threshold from config file</li>
+  <li>Export summary report to CSV</li>
+  <li>Search / filter assets by type, environment, or owner</li>
+</ul>
+<h3>Later Versions</h3>
+<ul>
+  <li>Authentication and multiple operators</li>
+  <li>Deactivate / archive assets (lifecycle status beyond <span class="mono">active</span>)</li>
+  <li>Azure Key Vault metadata sync</li>
+  <li>Email / Teams reminders for due-soon and overdue assets</li>
+  <li>Web dashboard on top of the same service layer</li>
+  <li>Audit log of all create / renew / reassign actions</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Non-Goals (Explicit)</h2>
+<p>To keep the project focused and safe, CertWatch will <strong>not</strong>:</p>
+<ul>
+  <li>Store raw certificate private keys, API tokens, or client secret values</li>
+  <li>Perform live authentication against Azure / GitHub / third-party APIs using those secrets</li>
+  <li>Replace enterprise secret managers (Vault, Azure Key Vault, etc.)</li>
+  <li>Act as a full certificate lifecycle / PKI platform</li>
+</ul>
+<p>CertWatch is an <strong>expiry visibility and ownership tracker</strong>, not a secret vault or token verifier.</p>
+</div>
+
+</body>
+</html>

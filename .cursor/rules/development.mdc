@@ -1,0 +1,130 @@
+---
+description: Development rules applied to every prompt
+alwaysApply: true
+---
+
+# Development Rules
+
+# Clean Code — Chapters 1–10
+ 
+Apply these rules to every piece of code you write, change or review, together with the project's own lint and formatting setup. When a rule conflicts with an existing project convention, follow the project convention and say so. When you review code, name the rule that is broken (for example "Functions: do one thing").
+ 
+## Ch 1 — Clean Code
+ 
+- Write for the reader. Code is read far more often than it is written, so readability wins over cleverness and over saving a few lines.
+- Boy Scout rule: leave every file you touch a little cleaner than you found it (a better name, a smaller function, a removed duplicate). Keep such clean-ups small and related to the change.
+- "Later equals never": do not leave a mess to fix later. Make it work, then make it clean before the change is considered done.
+ 
+## Ch 2 — Meaningful Names
+ 
+- Names reveal intent. A reader must know why it exists, what it does and how it is used without a comment.
+  - Bad: `const d = 7;` Good: `const daysUntilDeadline = 7;`
+- Avoid disinformation: do not call something `userList` unless it is a list; do not use names that differ only slightly (`getActiveUser` / `getActiveUsers`).
+- Make meaningful distinctions. No number series (`a1`, `a2`) and no noise words (`data`, `info`, `object`, `manager`, `processor`) that add no meaning: `ProductInfo` vs `ProductData` says nothing.
+- Pronounceable and searchable. No abbreviations (`genymdhms`, `usr`, `cnt`). Single-letter names only for tiny local scopes such as a loop index or a short callback.
+- No encodings: no type or scope prefixes (`strName`, `m_name`, `_name` for members). For interfaces, follow the project convention; if the project has none, do not prefix.
+- Avoid mental mapping: the reader should never have to translate a name in their head.
+- Classes and types are nouns (`Customer`, `ReviewScheduler`). Functions and methods are verbs (`calculateTotal`, `sendReminder`). Booleans read as questions (`isActive`, `hasExpired`, `canRetry`).
+- One word per concept across the codebase: choose `get` or `fetch` or `retrieve`, and stick to it. Do not use the same word for two different ideas (no puns).
+- Use solution-domain names (pattern and computer-science terms such as `Factory`, `Repository`, `Queue`) and problem-domain names (terms from the business spec) where they fit.
+- Add meaningful context (`address.state`, not a loose `state`), but no gratuitous context (no project prefix on every class).
+- No magic numbers or magic strings: give every fixed value a named constant.
+- Third-party libraries keep their standard names (`z` from zod, `cn`, `$`); these rules apply to our own names.
+ 
+## Ch 3 — Functions
+ 
+- Small. Then smaller. Aim for under 20 lines; long functions must be split.
+- Do one thing, at one level of abstraction. If you can extract another function with a meaningful name that is not just a restatement, the function does more than one thing.
+- Stepdown rule: code reads top to bottom like a narrative; each function is followed by the lower-level functions it calls.
+- Replace `switch` / `if-else` chains on a type with polymorphism. A `switch` is acceptable only once, inside a factory that creates the polymorphic objects.
+- Descriptive names. A long descriptive name is better than a short cryptic one or a comment.
+- Arguments: zero is best, one or two are fine, three is the maximum. More than three become a single typed object parameter.
+- No flag (boolean) arguments. `render(true)` means the function does two things; split it into `renderForSuite()` and `renderForSingleTest()`.
+- Avoid output arguments; return a value or change the state of the object that owns the method.
+- No hidden side effects. If `checkPassword()` also starts a session, the name lies. The name must say everything the function does.
+- Command–query separation: a function either changes something or answers something, never both.
+- Prefer throwing errors to returning error codes or `false`/`-1`.
+- Error handling is one thing: put the body of a `try` in its own function, so the function with `try`/`catch` does nothing else.
+- DRY: every piece of logic lives in one place. Duplication is the root of most maintenance problems.
+ 
+## Ch 4 — Comments
+ 
+- A comment is a sign the code failed to explain itself. First try a better name or an extracted function.
+  - Bad: `// check if employee is eligible for full benefits` above `if (employee.flags & HOURLY && employee.age > 65)`
+  - Good: `if (employee.isEligibleForFullBenefits())`
+- Good comments: legal headers; explanation of intent ("why", not "what"); clarification of an unclear third-party result; warning of consequences; `TODO` with a reason; amplification of something that looks unimportant but is; doc comments (TSDoc/JSDoc) on public APIs.
+- Bad comments, never write them: mumbling, comments that repeat the code, misleading comments, mandated comments on every function, journal/changelog comments, noise (`// constructor`), position markers and banners, closing-brace comments, author attributions, commented-out code (delete it; git remembers), and comments about code that lives elsewhere.
+- Keep comments true: when code changes, update or delete the comment in the same change.
+ 
+## Ch 5 — Formatting
+ 
+- Formatting is communication. Let the project's formatter and linter decide spacing, quotes and line width; never format by hand against them.
+- Small files. Aim for under 200 lines; split files that grow beyond that.
+- Newspaper metaphor: name and high-level purpose at the top, details further down.
+- Vertical openness: a blank line separates each concept (imports, each function, each logical block).
+- Vertical density: lines that belong together stay together without blank lines or comments between them.
+- Vertical distance: declare variables close to their first use; class fields at the top of the class; a caller sits above the function it calls; related functions sit near each other.
+- Keep lines short and indentation honest; do not collapse short `if`s or loops onto one line to save space.
+ 
+## Ch 6 — Objects and Data Structures
+ 
+- Objects hide their data and expose behaviour. Do not add a getter and setter for every field; expose operations that mean something (`account.withdraw(amount)`, not `account.setBalance(...)`).
+- Data structures (DTOs, API request/response types) expose data and have no behaviour. Never build a hybrid that is half object, half data structure.
+- Law of Demeter: a method talks only to its own object, its parameters, objects it creates, and its direct fields. No train wrecks: `order.getCustomer().getAddress().getCity()`. Ask the object to do the work instead (`order.shippingCity()`), or pass in what is needed.
+- Choose deliberately: objects make it easy to add new kinds of things; data structures with functions make it easy to add new operations.
+ 
+## Ch 7 — Error Handling
+ 
+- Use exceptions, not return codes. Error handling must not hide the main logic.
+- When code can fail, write the `try`/`catch` first and define what the caller can rely on, then fill in the logic.
+- Throw custom error classes that describe what went wrong, defined by how the caller needs to handle them. Give each error enough context: the operation, the entity and the id or input that failed.
+- Wrap third-party errors at the boundary in our own error types, so the rest of the code does not depend on a library's error classes.
+- Define the normal flow: for an expected "nothing found" case, return an empty collection or a special-case object instead of forcing the caller to handle an error.
+- Do not return `null` (or `undefined`) to mean "failed" or "not found". Return an empty value or throw.
+- Do not pass `null` as an argument.
+- Never swallow errors: no empty `catch` blocks, no `catch` that only logs and carries on as if nothing happened.
+ 
+## Ch 8 — Boundaries
+ 
+- Wrap third-party code (SDKs, HTTP clients, ORMs, external APIs) behind our own small interface or class. The rest of the code depends on our interface, not on the library.
+- Do not pass boundary types around the application (a raw library response, a generic `Map` or `any` object). Convert them into our own types at the edge.
+- Validate data that comes from outside (HTTP requests, env variables, external API responses) at the boundary before using it.
+- When the other side is not ready or not known yet, define the interface you wish you had and write an adapter to the real thing later.
+- Learning tests: when adopting a new library, a small test that checks how we use it is welcome; it also catches breaking upgrades.
+ 
+## Ch 9 — Unit Tests
+ 
+- Three laws of TDD, where practical: write a failing test first; write only enough test to fail; write only enough code to pass.
+- Test code is as important as production code: same naming, same readability, same refactoring. Dirty tests rot and get deleted.
+- Readability first. Use the Arrange–Act–Assert (Build–Operate–Check) layout, separated by blank lines. Extract helpers that form a small testing language for the domain.
+- One concept per test. Keep asserts per test to the minimum that checks that one concept.
+- Test names describe behaviour: `moves the revisit date to the day before the target date`, not `test1` or `testSchedule`.
+- F.I.R.S.T:
+  - Fast: no real network, database, AI or clock in unit tests; use fakes, mocks and injected values ("today" is passed in).
+  - Independent: tests do not depend on each other or on run order.
+  - Repeatable: same result on any machine, any time.
+  - Self-validating: pass or fail, no manual checking of logs.
+  - Timely: written just before or together with the code, not afterwards.
+- Every bug fix comes with a test that would have caught it.
+ 
+## Ch 10 — Classes
+ 
+- Order inside a class: public constants, then private fields, then the constructor, then public methods, each followed by the private helpers it uses.
+- Keep fields private. Loosen encapsulation only when a test truly needs it, and prefer testing through the public behaviour.
+- Small classes, measured in responsibilities, not lines. If you cannot describe the class in about 25 words without "and", "or", "if" or "but", it has too many responsibilities.
+- Single Responsibility Principle: one reason to change per class.
+- Cohesion: methods use most of the class's fields. When a subset of fields is used by a subset of methods, split that part into its own class.
+- Open/Closed: add behaviour by adding a new class (a new strategy, provider or handler), not by editing a growing `switch` in an existing one.
+- Dependency Inversion: depend on abstractions (interfaces), not on concrete classes. Receive dependencies through the constructor; do not create them with `new` inside the class.
+ 
+## Before you finish a change
+ 
+Check the code you wrote against this list and fix what fails before presenting it:
+ 
+- Every name reveals intent; no abbreviations, magic numbers or noise words.
+- Every function is small, does one thing, has at most three arguments and no flag arguments.
+- No comments that repeat the code, no commented-out code.
+- No `null` returned or passed; errors are thrown with context and never swallowed.
+- Third-party code and external data are wrapped and validated at the boundary.
+- New logic has tests that follow F.I.R.S.T and Arrange–Act–Assert.
+- Each new or changed class has one responsibility and receives its dependencies.
