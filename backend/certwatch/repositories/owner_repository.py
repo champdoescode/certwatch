@@ -7,7 +7,7 @@ import psycopg
 from certwatch.config.settings import Settings
 from certwatch.db.connection import open_connection
 from certwatch.db.schema.tables.owners import OWNERS_TABLE
-from certwatch.domain.errors import DuplicateOwnerEmailError
+from certwatch.domain.errors import DuplicateOwnerEmailError, OwnerNotFoundError
 from certwatch.domain.owner import Owner
 
 OWNER_COLUMNS = "id, name, email"
@@ -53,6 +53,14 @@ class PostgresOwnerRepository:
                 f"Could not check owner email '{email}'."
             ) from error
 
+    def get_by_id(self, owner_id: int) -> Owner:
+        try:
+            return self._fetch_owner(owner_id)
+        except psycopg.Error as error:
+            raise OwnerRepositoryError(
+                f"Could not load owner #{owner_id}."
+            ) from error
+
     def _insert_owner(self, name: str, email: str) -> Owner:
         statement = (
             f"INSERT INTO {OWNERS_TABLE} (name, email) "
@@ -78,6 +86,14 @@ class PostgresOwnerRepository:
         with open_connection(self._settings) as connection:
             row = connection.execute(statement, (email,)).fetchone()
         return row is not None
+
+    def _fetch_owner(self, owner_id: int) -> Owner:
+        statement = f"SELECT {OWNER_COLUMNS} FROM {OWNERS_TABLE} WHERE id = %s"
+        with open_connection(self._settings) as connection:
+            row = connection.execute(statement, (owner_id,)).fetchone()
+        if row is None:
+            raise OwnerNotFoundError(owner_id)
+        return _owner_from_row(row)
 
 
 def _owner_from_row(row: tuple[object, ...]) -> Owner:
