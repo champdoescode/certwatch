@@ -3,15 +3,16 @@
 from dataclasses import dataclass
 
 from certwatch.config import load_settings
+from certwatch.console.asset_actions import add_asset, list_assets, view_asset
+from certwatch.console.owner_actions import add_owner, list_owners
 from certwatch.db import DatabaseConnectionError
-from certwatch.domain.asset import Asset, NewAsset
 from certwatch.domain.errors import (
+    AssetNotFoundError,
     AssetValidationError,
     DuplicateOwnerEmailError,
     OwnerNotFoundError,
     OwnerValidationError,
 )
-from certwatch.domain.owner import Owner
 from certwatch.repositories import (
     AssetRepositoryError,
     OwnerRepositoryError,
@@ -23,9 +24,10 @@ from certwatch.services import AssetService, OwnerService
 ADD_OWNER = "1"
 LIST_OWNERS = "2"
 ADD_ASSET = "3"
-EXIT = "4"
-INVALID_CHOICE_MESSAGE = "Please choose 1, 2, 3, or 4."
-OWNER_ID_ERROR = "Owner id must be a number."
+LIST_ASSETS = "4"
+VIEW_ASSET = "5"
+EXIT = "6"
+INVALID_CHOICE_MESSAGE = "Please choose 1, 2, 3, 4, 5, or 6."
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,8 @@ def _print_menu() -> None:
     print(f"{ADD_OWNER}. Add Owner")
     print(f"{LIST_OWNERS}. List Owners")
     print(f"{ADD_ASSET}. Add Asset")
+    print(f"{LIST_ASSETS}. List Assets")
+    print(f"{VIEW_ASSET}. View Asset")
     print(f"{EXIT}. Exit")
 
 
@@ -74,6 +78,7 @@ def _handle_choice(services: ConsoleServices, choice: str) -> None:
         DuplicateOwnerEmailError,
         OwnerNotFoundError,
         AssetValidationError,
+        AssetNotFoundError,
         OwnerRepositoryError,
         AssetRepositoryError,
         DatabaseConnectionError,
@@ -83,74 +88,18 @@ def _handle_choice(services: ConsoleServices, choice: str) -> None:
 
 def _run_choice(services: ConsoleServices, choice: str) -> None:
     if choice == ADD_OWNER:
-        _add_owner(services.owners)
+        add_owner(services.owners)
         return
     if choice == LIST_OWNERS:
-        _list_owners(services.owners)
+        list_owners(services.owners)
         return
     if choice == ADD_ASSET:
-        _add_asset(services)
+        add_asset(services.owners, services.assets)
+        return
+    if choice == LIST_ASSETS:
+        list_assets(services.assets)
+        return
+    if choice == VIEW_ASSET:
+        view_asset(services.assets)
         return
     print(INVALID_CHOICE_MESSAGE)
-
-
-def _add_owner(service: OwnerService) -> None:
-    name = input("Name: ")
-    email = input("Email: ")
-    owner = service.add_owner(name, email)
-    print(f"Saved owner #{owner.id}: {owner.name} <{owner.email}>")
-
-
-def _list_owners(service: OwnerService) -> None:
-    owners = service.list_owners()
-    if not owners:
-        print("No owners yet.")
-        return
-    _print_owners(owners)
-
-
-def _add_asset(services: ConsoleServices) -> None:
-    owners = services.owners.list_owners()
-    if not owners:
-        print("Add an owner before adding an asset.")
-        return
-    print("Owners:")
-    _print_owners(owners)
-    asset = services.assets.add_asset(_read_new_asset())
-    _print_saved_asset(asset)
-
-
-def _read_new_asset() -> NewAsset:
-    return NewAsset(
-        name=input("Name: "),
-        asset_type=input("Type (certificate / api_token / client_secret): "),
-        environment=input("Environment (dev / qa / prod): "),
-        expiry_date=input("Expiry date (YYYY-MM-DD): "),
-        owner_id=_read_owner_id(),
-        service_name=input("Service name: "),
-        notes=input("Notes (optional): "),
-    )
-
-
-def _read_owner_id() -> int:
-    raw_owner_id = input("Owner id: ").strip()
-    try:
-        return int(raw_owner_id)
-    except ValueError as error:
-        raise AssetValidationError(OWNER_ID_ERROR) from error
-
-
-def _print_owners(owners: list[Owner]) -> None:
-    for owner in owners:
-        _print_owner(owner)
-
-
-def _print_owner(owner: Owner) -> None:
-    print(f"{owner.id}. {owner.name} <{owner.email}>")
-
-
-def _print_saved_asset(asset: Asset) -> None:
-    print(
-        f"Saved asset #{asset.id}: {asset.name} "
-        f"[{asset.asset_type}, {asset.environment}]"
-    )

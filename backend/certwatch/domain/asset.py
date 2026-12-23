@@ -45,3 +45,17 @@ class Asset:
     service_name: str
     notes: str
     status: str
+
+
+@dataclass(frozen=True)
+class AssetView:
+    id: int
+    name: str
+    asset_type: str
+    environment: str
+    expiry_date: str
+    owner_id: int
+    owner_name: str
+    service_name: str
+    notes: str
+    status: str

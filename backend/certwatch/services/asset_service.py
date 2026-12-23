@@ -1,4 +1,4 @@
-"""Asset registration rules."""
+"""Asset registration, listing, and detail rules."""
 
 import re
 from datetime import date
@@ -8,6 +8,7 @@ from certwatch.domain.asset import (
     ALLOWED_ASSET_TYPES,
     ALLOWED_ENVIRONMENTS,
     Asset,
+    AssetView,
     NewAsset,
 )
 from certwatch.domain.errors import AssetValidationError
@@ -30,6 +31,31 @@ class AssetService:
         cleaned_asset = _clean_new_asset(new_asset)
         self._owners.get_by_id(cleaned_asset.owner_id)
         return self._assets.add(cleaned_asset)
+
+    def list_assets(self) -> list[AssetView]:
+        return [self._to_view(asset) for asset in self._assets.list_all()]
+
+    def get_asset(self, asset_id: int) -> AssetView:
+        return self._to_view(self._assets.get_by_id(asset_id))
+
+    def _to_view(self, asset: Asset) -> AssetView:
+        owner = self._owners.get_by_id(asset.owner_id)
+        return _asset_view(asset, owner.name)
+
+
+def _asset_view(asset: Asset, owner_name: str) -> AssetView:
+    return AssetView(
+        id=asset.id,
+        name=asset.name,
+        asset_type=asset.asset_type,
+        environment=asset.environment,
+        expiry_date=asset.expiry_date,
+        owner_id=asset.owner_id,
+        owner_name=owner_name,
+        service_name=asset.service_name,
+        notes=asset.notes,
+        status=asset.status,
+    )
 
 
 def _clean_new_asset(new_asset: NewAsset) -> NewAsset:

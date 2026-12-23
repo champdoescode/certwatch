@@ -1,7 +1,8 @@
 """Domain models and errors."""
 
-from certwatch.domain.asset import Asset, NewAsset
+from certwatch.domain.asset import Asset, AssetView, NewAsset
 from certwatch.domain.errors import (
+    AssetNotFoundError,
     AssetValidationError,
     DuplicateOwnerEmailError,
     OwnerNotFoundError,
@@ -11,7 +12,9 @@ from certwatch.domain.owner import Owner
 
 __all__ = [
     "Asset",
+    "AssetNotFoundError",
     "AssetValidationError",
+    "AssetView",
     "DuplicateOwnerEmailError",
     "NewAsset",
     "Owner",

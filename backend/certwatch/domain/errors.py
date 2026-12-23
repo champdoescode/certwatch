@@ -23,3 +23,11 @@ class OwnerNotFoundError(ValueError):
 
 class AssetValidationError(ValueError):
     """Raised when asset input fails validation."""
+
+
+class AssetNotFoundError(ValueError):
+    """Raised when an asset id is not registered."""
+
+    def __init__(self, asset_id: int) -> None:
+        super().__init__(f"Asset not found: {asset_id}")
+        self.asset_id = asset_id
