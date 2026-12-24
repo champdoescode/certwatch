@@ -3,7 +3,12 @@
 from dataclasses import dataclass
 
 from certwatch.config import load_settings
-from certwatch.console.asset_actions import add_asset, list_assets, view_asset
+from certwatch.console.asset_actions import (
+    add_asset,
+    list_assets,
+    update_asset,
+    view_asset,
+)
 from certwatch.console.owner_actions import add_owner, list_owners
 from certwatch.db import DatabaseConnectionError
 from certwatch.domain.errors import (
@@ -26,8 +31,9 @@ LIST_OWNERS = "2"
 ADD_ASSET = "3"
 LIST_ASSETS = "4"
 VIEW_ASSET = "5"
-EXIT = "6"
-INVALID_CHOICE_MESSAGE = "Please choose 1, 2, 3, 4, 5, or 6."
+UPDATE_ASSET = "6"
+EXIT = "7"
+INVALID_CHOICE_MESSAGE = "Please choose 1, 2, 3, 4, 5, 6, or 7."
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,7 @@ def _print_menu() -> None:
     print(f"{ADD_ASSET}. Add Asset")
     print(f"{LIST_ASSETS}. List Assets")
     print(f"{VIEW_ASSET}. View Asset")
+    print(f"{UPDATE_ASSET}. Update Asset")
     print(f"{EXIT}. Exit")
 
 
@@ -101,5 +108,8 @@ def _run_choice(services: ConsoleServices, choice: str) -> None:
         return
     if choice == VIEW_ASSET:
         view_asset(services.assets)
+        return
+    if choice == UPDATE_ASSET:
+        update_asset(services.owners, services.assets)
         return
     print(INVALID_CHOICE_MESSAGE)

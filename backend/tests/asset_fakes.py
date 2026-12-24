@@ -1,6 +1,11 @@
 """In-memory fakes for asset service tests."""
 
-from certwatch.domain.asset import LIFECYCLE_STATUS_ACTIVE, Asset, NewAsset
+from certwatch.domain.asset import (
+    LIFECYCLE_STATUS_ACTIVE,
+    Asset,
+    AssetUpdate,
+    NewAsset,
+)
 from certwatch.domain.errors import AssetNotFoundError, OwnerNotFoundError
 from certwatch.domain.owner import Owner
 from certwatch.services.asset_service import AssetService
@@ -49,6 +54,28 @@ class InMemoryAssetRepository:
             if asset.id == asset_id:
                 return asset
         raise AssetNotFoundError(asset_id)
+
+    def update(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
+        for index, asset in enumerate(self._assets):
+            if asset.id == asset_id:
+                updated_asset = _updated_asset(asset, asset_update)
+                self._assets[index] = updated_asset
+                return updated_asset
+        raise AssetNotFoundError(asset_id)
+
+
+def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:
+    return Asset(
+        id=asset.id,
+        name=asset_update.name,
+        asset_type=asset_update.asset_type,
+        environment=asset_update.environment,
+        expiry_date=asset_update.expiry_date,
+        owner_id=asset_update.owner_id,
+        service_name=asset_update.service_name,
+        notes=asset_update.notes,
+        status=asset.status,
+    )
 
 
 def service_with_owner() -> AssetService:

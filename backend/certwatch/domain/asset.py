@@ -35,6 +35,17 @@ class NewAsset:
 
 
 @dataclass(frozen=True)
+class AssetUpdate:
+    name: str
+    asset_type: str
+    environment: str
+    expiry_date: str
+    owner_id: int
+    service_name: str
+    notes: str = ""
+
+
+@dataclass(frozen=True)
 class Asset:
     id: int
     name: str

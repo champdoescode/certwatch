@@ -1,4 +1,4 @@
-"""Asset registration, listing, and detail rules."""
+"""Asset registration, listing, detail, and update rules."""
 
 import re
 from datetime import date
@@ -8,6 +8,7 @@ from certwatch.domain.asset import (
     ALLOWED_ASSET_TYPES,
     ALLOWED_ENVIRONMENTS,
     Asset,
+    AssetUpdate,
     AssetView,
     NewAsset,
 )
@@ -20,6 +21,16 @@ EXPIRY_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 class OwnerLookup(Protocol):
     def get_by_id(self, owner_id: int) -> Owner: ...
+
+
+class WritableAssetFields(Protocol):
+    name: str
+    asset_type: str
+    environment: str
+    expiry_date: str
+    owner_id: int
+    service_name: str
+    notes: str
 
 
 class AssetService:
@@ -37,6 +48,12 @@ class AssetService:
 
     def get_asset(self, asset_id: int) -> AssetView:
         return self._to_view(self._assets.get_by_id(asset_id))
+
+    def update_asset(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
+        self._assets.get_by_id(asset_id)
+        cleaned_update = _clean_writable_fields(asset_update)
+        self._owners.get_by_id(cleaned_update.owner_id)
+        return self._assets.update(asset_id, cleaned_update)
 
     def _to_view(self, asset: Asset) -> AssetView:
         owner = self._owners.get_by_id(asset.owner_id)
@@ -59,24 +76,45 @@ def _asset_view(asset: Asset, owner_name: str) -> AssetView:
 
 
 def _clean_new_asset(new_asset: NewAsset) -> NewAsset:
+    cleaned_fields = _clean_writable_fields(new_asset)
     return NewAsset(
-        name=_require_text(new_asset.name, "Asset name must not be empty."),
-        asset_type=_require_allowed_value(
-            new_asset.asset_type,
-            ALLOWED_ASSET_TYPES,
-            _allowed_value_message("Asset type", ALLOWED_ASSET_TYPES),
-        ),
-        environment=_require_allowed_value(
-            new_asset.environment,
-            ALLOWED_ENVIRONMENTS,
-            _allowed_value_message("Asset environment", ALLOWED_ENVIRONMENTS),
-        ),
-        expiry_date=_require_expiry_date(new_asset.expiry_date),
-        owner_id=new_asset.owner_id,
+        name=cleaned_fields.name,
+        asset_type=cleaned_fields.asset_type,
+        environment=cleaned_fields.environment,
+        expiry_date=cleaned_fields.expiry_date,
+        owner_id=cleaned_fields.owner_id,
+        service_name=cleaned_fields.service_name,
+        notes=cleaned_fields.notes,
+    )
+
+
+def _clean_writable_fields(fields: WritableAssetFields) -> AssetUpdate:
+    return AssetUpdate(
+        name=_require_text(fields.name, "Asset name must not be empty."),
+        asset_type=_clean_asset_type(fields.asset_type),
+        environment=_clean_environment(fields.environment),
+        expiry_date=_require_expiry_date(fields.expiry_date),
+        owner_id=fields.owner_id,
         service_name=_require_text(
-            new_asset.service_name, "Service name must not be empty."
+            fields.service_name, "Service name must not be empty."
         ),
-        notes=new_asset.notes.strip(),
+        notes=fields.notes.strip(),
+    )
+
+
+def _clean_asset_type(asset_type: str) -> str:
+    return _require_allowed_value(
+        asset_type,
+        ALLOWED_ASSET_TYPES,
+        _allowed_value_message("Asset type", ALLOWED_ASSET_TYPES),
+    )
+
+
+def _clean_environment(environment: str) -> str:
+    return _require_allowed_value(
+        environment,
+        ALLOWED_ENVIRONMENTS,
+        _allowed_value_message("Asset environment", ALLOWED_ENVIRONMENTS),
     )
 
 
