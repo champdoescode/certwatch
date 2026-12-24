@@ -6,7 +6,9 @@ ADD_ASSET = "3"
 LIST_ASSETS = "4"
 VIEW_ASSET = "5"
 UPDATE_ASSET = "6"
-EXIT = "7"
+VIEW_DUE_SOON = "7"
+VIEW_OVERDUE = "8"
+EXIT = "9"
 MENU_CHOICES = (
     ADD_OWNER,
     LIST_OWNERS,
@@ -14,6 +16,8 @@ MENU_CHOICES = (
     LIST_ASSETS,
     VIEW_ASSET,
     UPDATE_ASSET,
+    VIEW_DUE_SOON,
+    VIEW_OVERDUE,
     EXIT,
 )
 APP_TITLE = "CertWatch"
@@ -26,4 +30,6 @@ ADD_ASSET_LABEL = "Add Asset"
 LIST_ASSETS_LABEL = "List Assets"
 VIEW_ASSET_LABEL = "View Asset"
 UPDATE_ASSET_LABEL = "Update Asset"
+VIEW_DUE_SOON_LABEL = "View Due Soon"
+VIEW_OVERDUE_LABEL = "View Overdue"
 EXIT_LABEL = "Exit"

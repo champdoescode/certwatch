@@ -8,15 +8,20 @@ from certwatch.console.asset_messages import (
     ASSETS_HEADING,
     ENVIRONMENT_PROMPT,
     EXPIRY_DATE_PROMPT,
+    EXPIRY_STATUS_LABEL,
+    LIFECYCLE_LABEL,
     NAME_PROMPT,
     NEED_OWNER_MESSAGE,
     NO_ASSETS_MESSAGE,
+    NO_DUE_SOON_ASSETS_MESSAGE,
+    NO_OVERDUE_ASSETS_MESSAGE,
     NOTES_PROMPT,
     OWNERS_HEADING,
     SAVED_ACTION,
     SERVICE_NAME_PROMPT,
     UPDATED_ACTION,
 )
+from certwatch.console.asset_timing import expiry_timing_text
 from certwatch.console.owner_actions import print_owners
 from certwatch.console.prompts import (
     read_asset_id,
@@ -45,11 +50,17 @@ def add_asset(owners: OwnerService, assets: AssetService) -> None:
 
 
 def list_assets(service: AssetService) -> None:
-    assets = service.list_assets()
-    if not assets:
-        print(NO_ASSETS_MESSAGE)
-        return
-    _print_asset_summaries(assets)
+    _print_listed_assets(service.list_assets(), NO_ASSETS_MESSAGE)
+
+
+def list_due_soon_assets(service: AssetService) -> None:
+    _print_listed_assets(
+        service.list_due_soon_assets(), NO_DUE_SOON_ASSETS_MESSAGE
+    )
+
+
+def list_overdue_assets(service: AssetService) -> None:
+    _print_listed_assets(service.list_overdue_assets(), NO_OVERDUE_ASSETS_MESSAGE)
 
 
 def view_asset(service: AssetService) -> None:
@@ -76,6 +87,13 @@ def update_asset(owners: OwnerService, assets: AssetService) -> None:
         current_asset.id, _read_asset_update(current_asset)
     )
     _print_updated_asset(updated_asset)
+
+
+def _print_listed_assets(assets: list[AssetView], empty_message: str) -> None:
+    if not assets:
+        print(empty_message)
+        return
+    _print_asset_summaries(assets)
 
 
 def _print_owner_choices(owners: OwnerService) -> None:
@@ -138,7 +156,8 @@ def _print_asset_summaries(assets: list[AssetView]) -> None:
 def _print_asset_summary(asset: AssetView) -> None:
     print(
         f"{asset.id}. {asset.name} | {asset.asset_type} | "
-        f"{asset.environment} | {asset.owner_name} | {asset.expiry_date}"
+        f"{asset.environment} | {asset.owner_name} | {asset.expiry_date} | "
+        f"{asset.expiry_status} | {expiry_timing_text(asset.days_until_expiry)}"
     )
 
 
@@ -148,7 +167,9 @@ def _print_asset_detail(asset: AssetView) -> None:
     print(f"Type: {asset.asset_type}")
     print(f"Environment: {asset.environment}")
     print(f"Expiry date: {asset.expiry_date}")
+    print(f"{EXPIRY_STATUS_LABEL}: {asset.expiry_status}")
+    print(expiry_timing_text(asset.days_until_expiry))
     print(f"Owner: {asset.owner_name} (#{asset.owner_id})")
     print(f"Service: {asset.service_name}")
     print(f"Notes: {asset.notes}")
-    print(f"Status: {asset.status}")
+    print(f"{LIFECYCLE_LABEL}: {asset.status}")
