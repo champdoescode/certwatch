@@ -6,9 +6,6 @@ from certwatch.console.asset_messages import (
     ADD_SERVICE_PROMPT,
     ASSET_TYPE_PROMPT,
     ASSETS_HEADING,
-    DAYS_OVERDUE_SUFFIX,
-    DAYS_REMAINING_SUFFIX,
-    DUE_TODAY_MESSAGE,
     ENVIRONMENT_PROMPT,
     EXPIRY_DATE_PROMPT,
     EXPIRY_STATUS_LABEL,
@@ -16,14 +13,15 @@ from certwatch.console.asset_messages import (
     NAME_PROMPT,
     NEED_OWNER_MESSAGE,
     NO_ASSETS_MESSAGE,
+    NO_DUE_SOON_ASSETS_MESSAGE,
+    NO_OVERDUE_ASSETS_MESSAGE,
     NOTES_PROMPT,
-    ONE_DAY_OVERDUE,
-    ONE_DAY_REMAINING,
     OWNERS_HEADING,
     SAVED_ACTION,
     SERVICE_NAME_PROMPT,
     UPDATED_ACTION,
 )
+from certwatch.console.asset_timing import expiry_timing_text
 from certwatch.console.owner_actions import print_owners
 from certwatch.console.prompts import (
     read_asset_id,
@@ -52,11 +50,17 @@ def add_asset(owners: OwnerService, assets: AssetService) -> None:
 
 
 def list_assets(service: AssetService) -> None:
-    assets = service.list_assets()
-    if not assets:
-        print(NO_ASSETS_MESSAGE)
-        return
-    _print_asset_summaries(assets)
+    _print_listed_assets(service.list_assets(), NO_ASSETS_MESSAGE)
+
+
+def list_due_soon_assets(service: AssetService) -> None:
+    _print_listed_assets(
+        service.list_due_soon_assets(), NO_DUE_SOON_ASSETS_MESSAGE
+    )
+
+
+def list_overdue_assets(service: AssetService) -> None:
+    _print_listed_assets(service.list_overdue_assets(), NO_OVERDUE_ASSETS_MESSAGE)
 
 
 def view_asset(service: AssetService) -> None:
@@ -83,6 +87,13 @@ def update_asset(owners: OwnerService, assets: AssetService) -> None:
         current_asset.id, _read_asset_update(current_asset)
     )
     _print_updated_asset(updated_asset)
+
+
+def _print_listed_assets(assets: list[AssetView], empty_message: str) -> None:
+    if not assets:
+        print(empty_message)
+        return
+    _print_asset_summaries(assets)
 
 
 def _print_owner_choices(owners: OwnerService) -> None:
@@ -146,7 +157,7 @@ def _print_asset_summary(asset: AssetView) -> None:
     print(
         f"{asset.id}. {asset.name} | {asset.asset_type} | "
         f"{asset.environment} | {asset.owner_name} | {asset.expiry_date} | "
-        f"{asset.expiry_status} | {_expiry_timing_text(asset.days_until_expiry)}"
+        f"{asset.expiry_status} | {expiry_timing_text(asset.days_until_expiry)}"
     )
 
 
@@ -157,29 +168,8 @@ def _print_asset_detail(asset: AssetView) -> None:
     print(f"Environment: {asset.environment}")
     print(f"Expiry date: {asset.expiry_date}")
     print(f"{EXPIRY_STATUS_LABEL}: {asset.expiry_status}")
-    print(_expiry_timing_text(asset.days_until_expiry))
+    print(expiry_timing_text(asset.days_until_expiry))
     print(f"Owner: {asset.owner_name} (#{asset.owner_id})")
     print(f"Service: {asset.service_name}")
     print(f"Notes: {asset.notes}")
     print(f"{LIFECYCLE_LABEL}: {asset.status}")
-
-
-def _expiry_timing_text(days_until_expiry: int) -> str:
-    if days_until_expiry < 0:
-        return _overdue_text(-days_until_expiry)
-    if days_until_expiry == 0:
-        return DUE_TODAY_MESSAGE
-    return _remaining_text(days_until_expiry)
-
-
-def _overdue_text(days_overdue: int) -> str:
-    if days_overdue == 1:
-        return ONE_DAY_OVERDUE
-    return f"{days_overdue} {DAYS_OVERDUE_SUFFIX}"
-
-
-def _remaining_text(days_remaining: int) -> str:
-    if days_remaining == 1:
-        return ONE_DAY_REMAINING
-    return f"{days_remaining} {DAYS_REMAINING_SUFFIX}"
-
