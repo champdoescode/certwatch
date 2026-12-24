@@ -6,12 +6,19 @@ from certwatch.console.asset_messages import (
     ADD_SERVICE_PROMPT,
     ASSET_TYPE_PROMPT,
     ASSETS_HEADING,
+    DAYS_OVERDUE_SUFFIX,
+    DAYS_REMAINING_SUFFIX,
+    DUE_TODAY_MESSAGE,
     ENVIRONMENT_PROMPT,
     EXPIRY_DATE_PROMPT,
+    EXPIRY_STATUS_LABEL,
+    LIFECYCLE_LABEL,
     NAME_PROMPT,
     NEED_OWNER_MESSAGE,
     NO_ASSETS_MESSAGE,
     NOTES_PROMPT,
+    ONE_DAY_OVERDUE,
+    ONE_DAY_REMAINING,
     OWNERS_HEADING,
     SAVED_ACTION,
     SERVICE_NAME_PROMPT,
@@ -138,7 +145,8 @@ def _print_asset_summaries(assets: list[AssetView]) -> None:
 def _print_asset_summary(asset: AssetView) -> None:
     print(
         f"{asset.id}. {asset.name} | {asset.asset_type} | "
-        f"{asset.environment} | {asset.owner_name} | {asset.expiry_date}"
+        f"{asset.environment} | {asset.owner_name} | {asset.expiry_date} | "
+        f"{asset.expiry_status} | {_expiry_timing_text(asset.days_until_expiry)}"
     )
 
 
@@ -148,7 +156,30 @@ def _print_asset_detail(asset: AssetView) -> None:
     print(f"Type: {asset.asset_type}")
     print(f"Environment: {asset.environment}")
     print(f"Expiry date: {asset.expiry_date}")
+    print(f"{EXPIRY_STATUS_LABEL}: {asset.expiry_status}")
+    print(_expiry_timing_text(asset.days_until_expiry))
     print(f"Owner: {asset.owner_name} (#{asset.owner_id})")
     print(f"Service: {asset.service_name}")
     print(f"Notes: {asset.notes}")
-    print(f"Status: {asset.status}")
+    print(f"{LIFECYCLE_LABEL}: {asset.status}")
+
+
+def _expiry_timing_text(days_until_expiry: int) -> str:
+    if days_until_expiry < 0:
+        return _overdue_text(-days_until_expiry)
+    if days_until_expiry == 0:
+        return DUE_TODAY_MESSAGE
+    return _remaining_text(days_until_expiry)
+
+
+def _overdue_text(days_overdue: int) -> str:
+    if days_overdue == 1:
+        return ONE_DAY_OVERDUE
+    return f"{days_overdue} {DAYS_OVERDUE_SUFFIX}"
+
+
+def _remaining_text(days_remaining: int) -> str:
+    if days_remaining == 1:
+        return ONE_DAY_REMAINING
+    return f"{days_remaining} {DAYS_REMAINING_SUFFIX}"
+

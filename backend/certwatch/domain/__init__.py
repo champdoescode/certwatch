@@ -2,6 +2,7 @@
 
 from certwatch.domain.asset import Asset, AssetFields, AssetUpdate, AssetView, NewAsset
 from certwatch.domain.asset_errors import AssetNotFoundError, AssetValidationError
+from certwatch.domain.expiry import ExpiryClassification
 from certwatch.domain.owner import Owner
 from certwatch.domain.owner_errors import (
     DuplicateOwnerEmailError,
@@ -19,6 +20,7 @@ __all__ = [
     "AssetView",
     "CertWatchError",
     "DuplicateOwnerEmailError",
+    "ExpiryClassification",
     "NewAsset",
     "Owner",
     "OwnerNotFoundError",

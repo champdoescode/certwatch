@@ -49,3 +49,5 @@ class AssetView:
     service_name: str
     notes: str
     status: str
+    expiry_status: str
+    days_until_expiry: int

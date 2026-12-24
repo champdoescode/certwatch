@@ -1,15 +1,22 @@
 """In-memory fakes for asset service tests."""
 
+from datetime import date
+
+from certwatch.config.settings_keys import DEFAULT_DUE_SOON_DAYS
 from certwatch.domain.asset import Asset, AssetUpdate, NewAsset
 from certwatch.domain.asset_errors import AssetNotFoundError
 from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 from certwatch.domain.owner import Owner
+from certwatch.policies.expiry_policy import DefaultExpiryPolicy
 from certwatch.services.asset_service import AssetService
+from certwatch.services.expiry_classifier import ExpiryClassifier
+from tests.fixed_clock import FixedClock
 from tests.owner_fakes import InMemoryOwnerLookup
 
 DEFAULT_OWNER_ID = 1
 DEFAULT_OWNER_NAME = "Alice Platform"
 DEFAULT_OWNER_EMAIL = "alice@example.com"
+TEST_TODAY = date(2026, 12, 24)
 
 
 class InMemoryAssetRepository:
@@ -51,6 +58,21 @@ class InMemoryAssetRepository:
         raise AssetNotFoundError(asset_id)
 
 
+def default_expiry_classifier(today: date = TEST_TODAY) -> ExpiryClassifier:
+    return ExpiryClassifier(
+        DefaultExpiryPolicy(DEFAULT_DUE_SOON_DAYS),
+        FixedClock(today),
+    )
+
+
+def asset_service(
+    assets: InMemoryAssetRepository,
+    owners: InMemoryOwnerLookup,
+    today: date = TEST_TODAY,
+) -> AssetService:
+    return AssetService(assets, owners, default_expiry_classifier(today))
+
+
 def service_with_owner() -> AssetService:
     owners = InMemoryOwnerLookup()
     owners.add(
@@ -60,7 +82,7 @@ def service_with_owner() -> AssetService:
             email=DEFAULT_OWNER_EMAIL,
         )
     )
-    return AssetService(InMemoryAssetRepository(), owners)
+    return asset_service(InMemoryAssetRepository(), owners)
 
 
 def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:

@@ -12,9 +12,8 @@ from certwatch.domain.asset_values import (
 )
 from certwatch.domain.owner import Owner
 from certwatch.domain.owner_errors import OwnerNotFoundError
-from certwatch.services.asset_service import AssetService
 from tests.asset_builders import valid_new_asset
-from tests.asset_fakes import InMemoryAssetRepository, service_with_owner
+from tests.asset_fakes import InMemoryAssetRepository, asset_service, service_with_owner
 from tests.owner_fakes import InMemoryOwnerLookup
 
 FIRST_OWNER_ID = 1
@@ -104,7 +103,7 @@ def test_add_asset_rejects_impossible_calendar_date() -> None:
 
 
 def test_add_asset_rejects_missing_owner() -> None:
-    service = AssetService(InMemoryAssetRepository(), InMemoryOwnerLookup())
+    service = asset_service(InMemoryAssetRepository(), InMemoryOwnerLookup())
 
     with pytest.raises(OwnerNotFoundError, match=str(MISSING_OWNER_ID)):
         service.add_asset(valid_new_asset(owner_id=MISSING_OWNER_ID))
@@ -114,7 +113,7 @@ def test_add_asset_allows_the_same_name_more_than_once() -> None:
     assets = InMemoryAssetRepository()
     owners = InMemoryOwnerLookup()
     owners.add(Owner(id=FIRST_OWNER_ID, name="Alice Platform", email="alice@example.com"))
-    service = AssetService(assets, owners)
+    service = asset_service(assets, owners)
 
     service.add_asset(valid_new_asset(environment=ENVIRONMENT_DEV))
     service.add_asset(valid_new_asset(environment=ENVIRONMENT_PROD))

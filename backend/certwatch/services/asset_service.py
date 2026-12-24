@@ -21,6 +21,7 @@ from certwatch.services.asset_messages import (
     EXPIRY_DATE_PATTERN,
     INVALID_EXPIRY_DATE,
 )
+from certwatch.services.expiry_classifier import ExpiryClassifier
 
 
 class AssetStore(Protocol):
@@ -38,9 +39,15 @@ class OwnerLookup(Protocol):
 
 
 class AssetService:
-    def __init__(self, assets: AssetStore, owners: OwnerLookup) -> None:
+    def __init__(
+        self,
+        assets: AssetStore,
+        owners: OwnerLookup,
+        expiry: ExpiryClassifier,
+    ) -> None:
         self._assets = assets
         self._owners = owners
+        self._expiry = expiry
 
     def add_asset(self, new_asset: NewAsset) -> Asset:
         cleaned_asset = _as_new_asset(_clean_asset_fields(new_asset))
@@ -50,7 +57,7 @@ class AssetService:
     def list_assets(self) -> list[AssetView]:
         owner_names: dict[int, str] = {}
         return [
-            _asset_view(asset, self._owner_name(asset.owner_id, owner_names))
+            self._asset_view(asset, self._owner_name(asset.owner_id, owner_names))
             for asset in self._assets.list_all()
         ]
 
@@ -65,7 +72,24 @@ class AssetService:
 
     def _to_view(self, asset: Asset) -> AssetView:
         owner = self._owners.get_by_id(asset.owner_id)
-        return _asset_view(asset, owner.name)
+        return self._asset_view(asset, owner.name)
+
+    def _asset_view(self, asset: Asset, owner_name: str) -> AssetView:
+        classification = self._expiry.classify(asset.expiry_date)
+        return AssetView(
+            id=asset.id,
+            name=asset.name,
+            asset_type=asset.asset_type,
+            environment=asset.environment,
+            expiry_date=asset.expiry_date,
+            owner_id=asset.owner_id,
+            owner_name=owner_name,
+            service_name=asset.service_name,
+            notes=asset.notes,
+            status=asset.status,
+            expiry_status=classification.expiry_status,
+            days_until_expiry=classification.days_until_expiry,
+        )
 
     def _require_owner(self, owner_id: int) -> None:
         self._owners.get_by_id(owner_id)
@@ -80,21 +104,6 @@ class AssetService:
         owner_name = self._owners.get_by_id(owner_id).name
         owner_names[owner_id] = owner_name
         return owner_name
-
-
-def _asset_view(asset: Asset, owner_name: str) -> AssetView:
-    return AssetView(
-        id=asset.id,
-        name=asset.name,
-        asset_type=asset.asset_type,
-        environment=asset.environment,
-        expiry_date=asset.expiry_date,
-        owner_id=asset.owner_id,
-        owner_name=owner_name,
-        service_name=asset.service_name,
-        notes=asset.notes,
-        status=asset.status,
-    )
 
 
 def _as_new_asset(fields: AssetFields) -> NewAsset:

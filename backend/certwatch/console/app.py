@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from certwatch.clock import SystemClock
 from certwatch.config import load_settings
 from certwatch.console.asset_actions import (
     add_asset,
@@ -33,8 +34,9 @@ from certwatch.console.menu import (
 )
 from certwatch.console.owner_actions import add_owner, list_owners
 from certwatch.errors import CertWatchError
+from certwatch.policies import DefaultExpiryPolicy
 from certwatch.repositories import PostgresAssetRepository, PostgresOwnerRepository
-from certwatch.services import AssetService, OwnerService
+from certwatch.services import AssetService, ExpiryClassifier, OwnerService
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,10 @@ def _build_services() -> ConsoleServices:
         assets=AssetService(
             PostgresAssetRepository(settings),
             owner_repository,
+            ExpiryClassifier(
+                DefaultExpiryPolicy(settings.due_soon_days),
+                SystemClock(),
+            ),
         ),
     )
 

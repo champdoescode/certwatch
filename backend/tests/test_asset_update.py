@@ -12,7 +12,7 @@ from certwatch.domain.owner import Owner
 from certwatch.domain.owner_errors import OwnerNotFoundError
 from certwatch.services.asset_service import AssetService
 from tests.asset_builders import valid_asset_update, valid_new_asset
-from tests.asset_fakes import InMemoryAssetRepository, service_with_owner
+from tests.asset_fakes import InMemoryAssetRepository, asset_service, service_with_owner
 from tests.owner_fakes import InMemoryOwnerLookup
 
 FIRST_OWNER_ID = 1
@@ -166,4 +166,4 @@ def _service_with_alice_and_bob() -> AssetService:
     owners.add(
         Owner(id=SECOND_OWNER_ID, name="Bob Security", email="bob@example.com")
     )
-    return AssetService(InMemoryAssetRepository(), owners)
+    return asset_service(InMemoryAssetRepository(), owners)
