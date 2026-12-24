@@ -1,56 +1,37 @@
 """PostgreSQL persistence for assets."""
 
-from typing import Protocol
-
-import psycopg
-
 from certwatch.config.settings import Settings
 from certwatch.db.connection import open_connection
-from certwatch.db.schema.tables.assets import ASSETS_TABLE
-from certwatch.domain.asset import (
-    LIFECYCLE_STATUS_ACTIVE,
-    Asset,
-    AssetUpdate,
-    NewAsset,
+from certwatch.db.session import (
+    DatabaseQueryError,
+    DatabaseRow,
+    ForeignKeyConstraintError,
+    MissingDatabaseRowError,
 )
-from certwatch.domain.errors import AssetNotFoundError, OwnerNotFoundError
-
-ASSET_COLUMNS = (
-    "id, name, asset_type, environment, expiry_date, "
-    "owner_id, service_name, notes, status"
-)
-INSERT_ASSET = (
-    f"INSERT INTO {ASSETS_TABLE} ("
-    f"name, asset_type, environment, expiry_date, "
-    f"owner_id, service_name, notes, status"
-    f") VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-    f"RETURNING {ASSET_COLUMNS}"
-)
-SELECT_ASSETS = (
-    f"SELECT {ASSET_COLUMNS} FROM {ASSETS_TABLE} ORDER BY name, id"
-)
-SELECT_ASSET_BY_ID = f"SELECT {ASSET_COLUMNS} FROM {ASSETS_TABLE} WHERE id = %s"
-UPDATE_ASSET = (
-    f"UPDATE {ASSETS_TABLE} SET "
-    f"name = %s, asset_type = %s, environment = %s, expiry_date = %s, "
-    f"owner_id = %s, service_name = %s, notes = %s "
-    f"WHERE id = %s "
-    f"RETURNING {ASSET_COLUMNS}"
+from certwatch.domain.asset import Asset, AssetUpdate, NewAsset
+from certwatch.domain.asset_errors import AssetNotFoundError
+from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
+from certwatch.domain.owner_errors import OwnerNotFoundError
+from certwatch.errors import CertWatchError
+from certwatch.repositories.asset_sql import (
+    COLUMN_ASSET_TYPE,
+    COLUMN_ENVIRONMENT,
+    COLUMN_EXPIRY_DATE,
+    COLUMN_ID,
+    COLUMN_NAME,
+    COLUMN_NOTES,
+    COLUMN_OWNER_ID,
+    COLUMN_SERVICE_NAME,
+    COLUMN_STATUS,
+    INSERT_ASSET,
+    SELECT_ASSET_BY_ID,
+    SELECT_ASSETS,
+    UPDATE_ASSET,
 )
 
 
-class AssetRepositoryError(RuntimeError):
+class AssetRepositoryError(CertWatchError):
     """Raised when an asset database operation fails."""
-
-
-class AssetStore(Protocol):
-    def add(self, new_asset: NewAsset) -> Asset: ...
-
-    def list_all(self) -> list[Asset]: ...
-
-    def get_by_id(self, asset_id: int) -> Asset: ...
-
-    def update(self, asset_id: int, asset_update: AssetUpdate) -> Asset: ...
 
 
 class PostgresAssetRepository:
@@ -60,9 +41,9 @@ class PostgresAssetRepository:
     def add(self, new_asset: NewAsset) -> Asset:
         try:
             return self._insert_asset(new_asset)
-        except psycopg.errors.ForeignKeyViolation as error:
+        except ForeignKeyConstraintError as error:
             raise OwnerNotFoundError(new_asset.owner_id) from error
-        except psycopg.Error as error:
+        except DatabaseQueryError as error:
             raise AssetRepositoryError(
                 f"Could not add asset '{new_asset.name}'."
             ) from error
@@ -70,13 +51,13 @@ class PostgresAssetRepository:
     def list_all(self) -> list[Asset]:
         try:
             return self._fetch_assets()
-        except psycopg.Error as error:
+        except DatabaseQueryError as error:
             raise AssetRepositoryError("Could not list assets.") from error
 
     def get_by_id(self, asset_id: int) -> Asset:
         try:
             return self._fetch_asset(asset_id)
-        except psycopg.Error as error:
+        except DatabaseQueryError as error:
             raise AssetRepositoryError(
                 f"Could not load asset #{asset_id}."
             ) from error
@@ -84,45 +65,56 @@ class PostgresAssetRepository:
     def update(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
         try:
             return self._update_asset(asset_id, asset_update)
-        except psycopg.errors.ForeignKeyViolation as error:
+        except ForeignKeyConstraintError as error:
             raise OwnerNotFoundError(asset_update.owner_id) from error
-        except psycopg.Error as error:
+        except DatabaseQueryError as error:
             raise AssetRepositoryError(
                 f"Could not update asset #{asset_id}."
             ) from error
 
     def _insert_asset(self, new_asset: NewAsset) -> Asset:
-        with open_connection(self._settings) as connection:
-            row = connection.execute(
-                INSERT_ASSET, _insert_values(new_asset)
-            ).fetchone()
-            connection.commit()
-        if row is None:
+        try:
+            return self._insert_asset_row(new_asset)
+        except MissingDatabaseRowError as error:
             raise AssetRepositoryError(
                 f"Asset write for '{new_asset.name}' returned no row."
-            )
+            ) from error
+
+    def _insert_asset_row(self, new_asset: NewAsset) -> Asset:
+        with open_connection(self._settings) as session:
+            row = session.require_one(INSERT_ASSET, _insert_values(new_asset))
+            session.commit()
         return _asset_from_row(row)
 
     def _fetch_assets(self) -> list[Asset]:
-        with open_connection(self._settings) as connection:
-            rows = connection.execute(SELECT_ASSETS).fetchall()
+        with open_connection(self._settings) as session:
+            rows = session.fetch_all(SELECT_ASSETS)
         return [_asset_from_row(row) for row in rows]
 
     def _fetch_asset(self, asset_id: int) -> Asset:
-        with open_connection(self._settings) as connection:
-            row = connection.execute(SELECT_ASSET_BY_ID, (asset_id,)).fetchone()
-        if row is None:
-            raise AssetNotFoundError(asset_id)
-        return _asset_from_row(row)
+        try:
+            return self._fetch_asset_row(asset_id)
+        except MissingDatabaseRowError as error:
+            raise AssetNotFoundError(asset_id) from error
+
+    def _fetch_asset_row(self, asset_id: int) -> Asset:
+        with open_connection(self._settings) as session:
+            return _asset_from_row(
+                session.require_one(SELECT_ASSET_BY_ID, (asset_id,))
+            )
 
     def _update_asset(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
-        with open_connection(self._settings) as connection:
-            row = connection.execute(
+        try:
+            return self._update_asset_row(asset_id, asset_update)
+        except MissingDatabaseRowError as error:
+            raise AssetNotFoundError(asset_id) from error
+
+    def _update_asset_row(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
+        with open_connection(self._settings) as session:
+            row = session.require_one(
                 UPDATE_ASSET, _update_values(asset_id, asset_update)
-            ).fetchone()
-            connection.commit()
-        if row is None:
-            raise AssetNotFoundError(asset_id)
+            )
+            session.commit()
         return _asset_from_row(row)
 
 
@@ -152,32 +144,15 @@ def _update_values(asset_id: int, asset_update: AssetUpdate) -> tuple[object, ..
     )
 
 
-def _asset_from_row(row: tuple[object, ...]) -> Asset:
-    (
-        asset_id,
-        name,
-        asset_type,
-        environment,
-        expiry_date,
-        owner_id,
-        service_name,
-        notes,
-        status,
-    ) = row
+def _asset_from_row(row: DatabaseRow) -> Asset:
     return Asset(
-        id=int(asset_id),
-        name=str(name),
-        asset_type=str(asset_type),
-        environment=str(environment),
-        expiry_date=str(expiry_date),
-        owner_id=int(owner_id),
-        service_name=str(service_name),
-        notes=_notes_text(notes),
-        status=str(status),
+        id=row.integer(COLUMN_ID),
+        name=row.text(COLUMN_NAME),
+        asset_type=row.text(COLUMN_ASSET_TYPE),
+        environment=row.text(COLUMN_ENVIRONMENT),
+        expiry_date=row.text(COLUMN_EXPIRY_DATE),
+        owner_id=row.integer(COLUMN_OWNER_ID),
+        service_name=row.text(COLUMN_SERVICE_NAME),
+        notes=row.optional_text(COLUMN_NOTES),
+        status=row.text(COLUMN_STATUS),
     )
-
-
-def _notes_text(notes: object) -> str:
-    if notes is None:
-        return ""
-    return str(notes)

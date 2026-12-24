@@ -3,10 +3,14 @@
 from certwatch.domain.owner import Owner
 from certwatch.services import OwnerService
 
+NAME_PROMPT = "Name: "
+EMAIL_PROMPT = "Email: "
+NO_OWNERS_MESSAGE = "No owners yet."
+
 
 def add_owner(service: OwnerService) -> None:
-    name = input("Name: ")
-    email = input("Email: ")
+    name = input(NAME_PROMPT)
+    email = input(EMAIL_PROMPT)
     owner = service.add_owner(name, email)
     print(f"Saved owner #{owner.id}: {owner.name} <{owner.email}>")
 
@@ -14,7 +18,7 @@ def add_owner(service: OwnerService) -> None:
 def list_owners(service: OwnerService) -> None:
     owners = service.list_owners()
     if not owners:
-        print("No owners yet.")
+        print(NO_OWNERS_MESSAGE)
         return
     print_owners(owners)
 

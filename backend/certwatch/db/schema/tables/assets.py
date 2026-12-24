@@ -5,9 +5,9 @@ from certwatch.db.schema.timestamps import (
     timestamp_columns_sql,
     timestamp_migration_statements,
 )
+from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 
 ASSETS_TABLE = "assets"
-LIFECYCLE_STATUS_ACTIVE = "active"
 
 CREATE_ASSETS_TABLE = f"""
 CREATE TABLE IF NOT EXISTS {ASSETS_TABLE} (

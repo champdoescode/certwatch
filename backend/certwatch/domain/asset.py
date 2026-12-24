@@ -1,30 +1,10 @@
-"""Asset domain models and allowed metadata values."""
+"""Asset domain models."""
 
 from dataclasses import dataclass
 
-ASSET_TYPE_CERTIFICATE = "certificate"
-ASSET_TYPE_API_TOKEN = "api_token"
-ASSET_TYPE_CLIENT_SECRET = "client_secret"
-ALLOWED_ASSET_TYPES = (
-    ASSET_TYPE_CERTIFICATE,
-    ASSET_TYPE_API_TOKEN,
-    ASSET_TYPE_CLIENT_SECRET,
-)
-
-ENVIRONMENT_DEV = "dev"
-ENVIRONMENT_QA = "qa"
-ENVIRONMENT_PROD = "prod"
-ALLOWED_ENVIRONMENTS = (
-    ENVIRONMENT_DEV,
-    ENVIRONMENT_QA,
-    ENVIRONMENT_PROD,
-)
-
-LIFECYCLE_STATUS_ACTIVE = "active"
-
 
 @dataclass(frozen=True)
-class NewAsset:
+class AssetFields:
     name: str
     asset_type: str
     environment: str
@@ -35,14 +15,13 @@ class NewAsset:
 
 
 @dataclass(frozen=True)
-class AssetUpdate:
-    name: str
-    asset_type: str
-    environment: str
-    expiry_date: str
-    owner_id: int
-    service_name: str
-    notes: str = ""
+class NewAsset(AssetFields):
+    """Writable fields used when registering an asset."""
+
+
+@dataclass(frozen=True)
+class AssetUpdate(AssetFields):
+    """Writable fields used when updating an asset."""
 
 
 @dataclass(frozen=True)

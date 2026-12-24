@@ -1,5 +1,6 @@
 """Interactive console for current CertWatch operations."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from certwatch.config import load_settings
@@ -9,31 +10,31 @@ from certwatch.console.asset_actions import (
     update_asset,
     view_asset,
 )
+from certwatch.console.menu import (
+    ADD_ASSET,
+    ADD_ASSET_LABEL,
+    ADD_OWNER,
+    ADD_OWNER_LABEL,
+    APP_TITLE,
+    CHOOSE_OPTION_PROMPT,
+    ERROR_PREFIX,
+    EXIT,
+    EXIT_LABEL,
+    GOODBYE_MESSAGE,
+    LIST_ASSETS,
+    LIST_ASSETS_LABEL,
+    LIST_OWNERS,
+    LIST_OWNERS_LABEL,
+    MENU_CHOICES,
+    UPDATE_ASSET,
+    UPDATE_ASSET_LABEL,
+    VIEW_ASSET,
+    VIEW_ASSET_LABEL,
+)
 from certwatch.console.owner_actions import add_owner, list_owners
-from certwatch.db import DatabaseConnectionError
-from certwatch.domain.errors import (
-    AssetNotFoundError,
-    AssetValidationError,
-    DuplicateOwnerEmailError,
-    OwnerNotFoundError,
-    OwnerValidationError,
-)
-from certwatch.repositories import (
-    AssetRepositoryError,
-    OwnerRepositoryError,
-    PostgresAssetRepository,
-    PostgresOwnerRepository,
-)
+from certwatch.errors import CertWatchError
+from certwatch.repositories import PostgresAssetRepository, PostgresOwnerRepository
 from certwatch.services import AssetService, OwnerService
-
-ADD_OWNER = "1"
-LIST_OWNERS = "2"
-ADD_ASSET = "3"
-LIST_ASSETS = "4"
-VIEW_ASSET = "5"
-UPDATE_ASSET = "6"
-EXIT = "7"
-INVALID_CHOICE_MESSAGE = "Please choose 1, 2, 3, 4, 5, 6, or 7."
 
 
 @dataclass(frozen=True)
@@ -43,13 +44,20 @@ class ConsoleServices:
 
 
 def run_console() -> None:
+    try:
+        _run_console_loop()
+    except CertWatchError as error:
+        print(f"{ERROR_PREFIX}{error}")
+
+
+def _run_console_loop() -> None:
     services = _build_services()
-    print("CertWatch")
+    print(APP_TITLE)
     while True:
         _print_menu()
-        choice = input("Choose an option: ").strip()
+        choice = input(CHOOSE_OPTION_PROMPT).strip()
         if choice == EXIT:
-            print("Goodbye.")
+            print(GOODBYE_MESSAGE)
             return
         _handle_choice(services, choice)
 
@@ -68,48 +76,65 @@ def _build_services() -> ConsoleServices:
 
 def _print_menu() -> None:
     print()
-    print(f"{ADD_OWNER}. Add Owner")
-    print(f"{LIST_OWNERS}. List Owners")
-    print(f"{ADD_ASSET}. Add Asset")
-    print(f"{LIST_ASSETS}. List Assets")
-    print(f"{VIEW_ASSET}. View Asset")
-    print(f"{UPDATE_ASSET}. Update Asset")
-    print(f"{EXIT}. Exit")
+    print(f"{ADD_OWNER}. {ADD_OWNER_LABEL}")
+    print(f"{LIST_OWNERS}. {LIST_OWNERS_LABEL}")
+    print(f"{ADD_ASSET}. {ADD_ASSET_LABEL}")
+    print(f"{LIST_ASSETS}. {LIST_ASSETS_LABEL}")
+    print(f"{VIEW_ASSET}. {VIEW_ASSET_LABEL}")
+    print(f"{UPDATE_ASSET}. {UPDATE_ASSET_LABEL}")
+    print(f"{EXIT}. {EXIT_LABEL}")
 
 
 def _handle_choice(services: ConsoleServices, choice: str) -> None:
     try:
         _run_choice(services, choice)
-    except (
-        OwnerValidationError,
-        DuplicateOwnerEmailError,
-        OwnerNotFoundError,
-        AssetValidationError,
-        AssetNotFoundError,
-        OwnerRepositoryError,
-        AssetRepositoryError,
-        DatabaseConnectionError,
-    ) as error:
-        print(f"Error: {error}")
+    except CertWatchError as error:
+        print(f"{ERROR_PREFIX}{error}")
 
 
 def _run_choice(services: ConsoleServices, choice: str) -> None:
-    if choice == ADD_OWNER:
-        add_owner(services.owners)
+    action = _menu_actions().get(choice)
+    if action is None:
+        print(_invalid_choice_message())
         return
-    if choice == LIST_OWNERS:
-        list_owners(services.owners)
-        return
-    if choice == ADD_ASSET:
-        add_asset(services.owners, services.assets)
-        return
-    if choice == LIST_ASSETS:
-        list_assets(services.assets)
-        return
-    if choice == VIEW_ASSET:
-        view_asset(services.assets)
-        return
-    if choice == UPDATE_ASSET:
-        update_asset(services.owners, services.assets)
-        return
-    print(INVALID_CHOICE_MESSAGE)
+    action(services)
+
+
+def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
+    return {
+        ADD_OWNER: _add_owner,
+        LIST_OWNERS: _list_owners,
+        ADD_ASSET: _add_asset,
+        LIST_ASSETS: _list_assets,
+        VIEW_ASSET: _view_asset,
+        UPDATE_ASSET: _update_asset,
+    }
+
+
+def _add_owner(services: ConsoleServices) -> None:
+    add_owner(services.owners)
+
+
+def _list_owners(services: ConsoleServices) -> None:
+    list_owners(services.owners)
+
+
+def _add_asset(services: ConsoleServices) -> None:
+    add_asset(services.owners, services.assets)
+
+
+def _list_assets(services: ConsoleServices) -> None:
+    list_assets(services.assets)
+
+
+def _view_asset(services: ConsoleServices) -> None:
+    view_asset(services.assets)
+
+
+def _update_asset(services: ConsoleServices) -> None:
+    update_asset(services.owners, services.assets)
+
+
+def _invalid_choice_message() -> str:
+    numbered_choices = ", ".join(MENU_CHOICES[:-1])
+    return f"Please choose {numbered_choices}, or {EXIT}."

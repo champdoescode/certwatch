@@ -2,27 +2,18 @@
 
 import pytest
 
-from certwatch.domain.asset import (
+from certwatch.domain.asset_errors import AssetNotFoundError, AssetValidationError
+from certwatch.domain.asset_values import (
     ASSET_TYPE_API_TOKEN,
-    ASSET_TYPE_CERTIFICATE,
-    ENVIRONMENT_PROD,
     ENVIRONMENT_QA,
     LIFECYCLE_STATUS_ACTIVE,
-    AssetUpdate,
-)
-from certwatch.domain.errors import (
-    AssetNotFoundError,
-    AssetValidationError,
-    OwnerNotFoundError,
 )
 from certwatch.domain.owner import Owner
+from certwatch.domain.owner_errors import OwnerNotFoundError
 from certwatch.services.asset_service import AssetService
-from tests.asset_fakes import (
-    InMemoryAssetRepository,
-    InMemoryOwnerLookup,
-    service_with_owner,
-)
-from tests.test_asset_service import valid_new_asset
+from tests.asset_builders import valid_asset_update, valid_new_asset
+from tests.asset_fakes import InMemoryAssetRepository, service_with_owner
+from tests.owner_fakes import InMemoryOwnerLookup
 
 FIRST_OWNER_ID = 1
 SECOND_OWNER_ID = 2
@@ -30,29 +21,43 @@ MISSING_ASSET_ID = 9
 MISSING_OWNER_ID = 7
 
 
-def test_update_asset_saves_trimmed_safe_fields() -> None:
+def test_update_asset_trims_name() -> None:
     service = service_with_owner()
     saved = service.add_asset(valid_new_asset())
 
     updated = service.update_asset(
-        saved.id,
-        valid_asset_update(
-            name="  staging.internal TLS  ",
-            notes="  rotate before Friday  ",
-        ),
+        saved.id, valid_asset_update(name="  staging.internal TLS  ")
     )
 
     assert updated.name == "staging.internal TLS"
+
+
+def test_update_asset_trims_notes() -> None:
+    service = service_with_owner()
+    saved = service.add_asset(valid_new_asset())
+
+    updated = service.update_asset(
+        saved.id, valid_asset_update(notes="  rotate before Friday  ")
+    )
+
     assert updated.notes == "rotate before Friday"
 
 
-def test_update_asset_keeps_id_and_active_status() -> None:
+def test_update_asset_keeps_the_same_id() -> None:
     service = service_with_owner()
     saved = service.add_asset(valid_new_asset())
 
     updated = service.update_asset(saved.id, valid_asset_update())
 
     assert updated.id == saved.id
+
+
+def test_update_asset_keeps_active_status() -> None:
+    service = service_with_owner()
+    saved = service.add_asset(valid_new_asset())
+
+    updated = service.update_asset(saved.id, valid_asset_update())
+
     assert updated.status == LIFECYCLE_STATUS_ACTIVE
 
 
@@ -65,7 +70,16 @@ def test_update_asset_can_change_owner() -> None:
     )
 
     assert updated.owner_id == SECOND_OWNER_ID
-    assert service.get_asset(saved.id).owner_name == "Bob Security"
+
+
+def test_update_asset_refreshes_owner_name_after_reassignment() -> None:
+    service = _service_with_alice_and_bob()
+    saved = service.add_asset(valid_new_asset())
+    service.update_asset(saved.id, valid_asset_update(owner_id=SECOND_OWNER_ID))
+
+    asset = service.get_asset(saved.id)
+
+    assert asset.owner_name == "Bob Security"
 
 
 def test_update_asset_can_change_expiry_date() -> None:
@@ -142,20 +156,6 @@ def test_update_asset_rejects_invalid_expiry_date() -> None:
         service.update_asset(
             saved.id, valid_asset_update(expiry_date="15-01-2027")
         )
-
-
-def valid_asset_update(**overrides: object) -> AssetUpdate:
-    values: dict[str, object] = {
-        "name": "api.company.com TLS",
-        "asset_type": ASSET_TYPE_CERTIFICATE,
-        "environment": ENVIRONMENT_PROD,
-        "expiry_date": "2027-01-15",
-        "owner_id": FIRST_OWNER_ID,
-        "service_name": "edge-gateway",
-        "notes": "",
-    }
-    values.update(overrides)
-    return AssetUpdate(**values)
 
 
 def _service_with_alice_and_bob() -> AssetService:
