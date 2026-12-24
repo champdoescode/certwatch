@@ -1,3 +1,15 @@
-from certwatch.config.settings import Settings, load_settings
+"""Application configuration."""
 
-__all__ = ["Settings", "load_settings"]
+from certwatch.config.settings import (
+    MissingSettingsError,
+    Settings,
+    load_settings,
+    load_settings_from,
+)
+
+__all__ = [
+    "MissingSettingsError",
+    "Settings",
+    "load_settings",
+    "load_settings_from",
+]

@@ -1,0 +1,34 @@
+---
+description: Keep module-local constants and supporting text in sibling files when they hide the main logic
+alwaysApply: true
+---
+
+# Module File Layout
+
+Keep each logic file focused on its main job. Put supporting constants in a sibling file in the **same module folder**. Do not create one project-wide `constants.py`.
+
+## Where values belong
+
+- Business values (`certificate`, `active`, allowed types) live in `domain/`.
+- Module-local copy, SQL, env keys, and similar supporting text live with that module.
+- Tests import those values from the owning module. Do not copy the same string into a test file.
+
+## When to extract
+
+Move constants or supporting text to a sibling file when they hide the main flow, or when the file is doing two jobs.
+
+Examples:
+
+- `console/asset_actions.py` imports prompts from `console/asset_messages.py`
+- `repositories/asset_repository.py` imports SQL from `repositories/asset_sql.py`
+- `config/settings.py` imports env keys from `config/settings_keys.py`
+
+Leave a few constants in place when the file is already small and the constants are part of that file's story. A two-line sibling file is not worth the extra hop.
+
+## What may move with the constants
+
+SQL, column names, validation messages, menu labels, and other fixed supporting text may move with the same rule. Keep mapping and control flow in the logic file unless that file grows past a readable size.
+
+## Naming
+
+Name the sibling after the concern: `asset_messages.py`, `asset_sql.py`, `settings_keys.py`. Do not use noise names such as `helpers.py` or `utils.py`.

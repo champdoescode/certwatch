@@ -2,35 +2,24 @@
 
 import pytest
 
-from certwatch.domain.errors import DuplicateOwnerEmailError, OwnerValidationError
-from certwatch.domain.owner import Owner
+from certwatch.domain.owner_errors import DuplicateOwnerEmailError, OwnerValidationError
 from certwatch.services.owner_service import OwnerService
+from tests.owner_fakes import InMemoryOwnerRepository
 
 
-class InMemoryOwnerRepository:
-    def __init__(self) -> None:
-        self._owners: list[Owner] = []
-        self._next_id = 1
-
-    def add(self, name: str, email: str) -> Owner:
-        owner = Owner(id=self._next_id, name=name, email=email)
-        self._owners.append(owner)
-        self._next_id += 1
-        return owner
-
-    def list_all(self) -> list[Owner]:
-        return list(self._owners)
-
-    def email_exists(self, email: str) -> bool:
-        return any(owner.email == email for owner in self._owners)
-
-
-def test_add_owner_saves_trimmed_name_and_normalized_email() -> None:
+def test_add_owner_trims_name() -> None:
     service = OwnerService(InMemoryOwnerRepository())
 
-    owner = service.add_owner("  Alice Platform  ", "Alice@Example.COM")
+    owner = service.add_owner("  Alice Platform  ", "alice@example.com")
 
     assert owner.name == "Alice Platform"
+
+
+def test_add_owner_normalizes_email() -> None:
+    service = OwnerService(InMemoryOwnerRepository())
+
+    owner = service.add_owner("Alice Platform", "Alice@Example.COM")
+
     assert owner.email == "alice@example.com"
 
 

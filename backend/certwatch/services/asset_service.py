@@ -1,36 +1,40 @@
 """Asset registration, listing, detail, and update rules."""
 
-import re
 from datetime import date
 from typing import Protocol
 
 from certwatch.domain.asset import (
-    ALLOWED_ASSET_TYPES,
-    ALLOWED_ENVIRONMENTS,
     Asset,
+    AssetFields,
     AssetUpdate,
     AssetView,
     NewAsset,
 )
-from certwatch.domain.errors import AssetValidationError
+from certwatch.domain.asset_errors import AssetValidationError
+from certwatch.domain.asset_values import ALLOWED_ASSET_TYPES, ALLOWED_ENVIRONMENTS
 from certwatch.domain.owner import Owner
-from certwatch.repositories.asset_repository import AssetStore
+from certwatch.services.asset_messages import (
+    ASSET_ENVIRONMENT_FIELD,
+    ASSET_TYPE_FIELD,
+    EMPTY_ASSET_NAME,
+    EMPTY_SERVICE_NAME,
+    EXPIRY_DATE_PATTERN,
+    INVALID_EXPIRY_DATE,
+)
 
-EXPIRY_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+class AssetStore(Protocol):
+    def add(self, new_asset: NewAsset) -> Asset: ...
+
+    def list_all(self) -> list[Asset]: ...
+
+    def get_by_id(self, asset_id: int) -> Asset: ...
+
+    def update(self, asset_id: int, asset_update: AssetUpdate) -> Asset: ...
 
 
 class OwnerLookup(Protocol):
     def get_by_id(self, owner_id: int) -> Owner: ...
-
-
-class WritableAssetFields(Protocol):
-    name: str
-    asset_type: str
-    environment: str
-    expiry_date: str
-    owner_id: int
-    service_name: str
-    notes: str
 
 
 class AssetService:
@@ -39,25 +43,43 @@ class AssetService:
         self._owners = owners
 
     def add_asset(self, new_asset: NewAsset) -> Asset:
-        cleaned_asset = _clean_new_asset(new_asset)
-        self._owners.get_by_id(cleaned_asset.owner_id)
+        cleaned_asset = _as_new_asset(_clean_asset_fields(new_asset))
+        self._require_owner(cleaned_asset.owner_id)
         return self._assets.add(cleaned_asset)
 
     def list_assets(self) -> list[AssetView]:
-        return [self._to_view(asset) for asset in self._assets.list_all()]
+        owner_names: dict[int, str] = {}
+        return [
+            _asset_view(asset, self._owner_name(asset.owner_id, owner_names))
+            for asset in self._assets.list_all()
+        ]
 
     def get_asset(self, asset_id: int) -> AssetView:
         return self._to_view(self._assets.get_by_id(asset_id))
 
     def update_asset(self, asset_id: int, asset_update: AssetUpdate) -> Asset:
-        self._assets.get_by_id(asset_id)
-        cleaned_update = _clean_writable_fields(asset_update)
-        self._owners.get_by_id(cleaned_update.owner_id)
+        self._require_asset(asset_id)
+        cleaned_update = _as_asset_update(_clean_asset_fields(asset_update))
+        self._require_owner(cleaned_update.owner_id)
         return self._assets.update(asset_id, cleaned_update)
 
     def _to_view(self, asset: Asset) -> AssetView:
         owner = self._owners.get_by_id(asset.owner_id)
         return _asset_view(asset, owner.name)
+
+    def _require_owner(self, owner_id: int) -> None:
+        self._owners.get_by_id(owner_id)
+
+    def _require_asset(self, asset_id: int) -> None:
+        self._assets.get_by_id(asset_id)
+
+    def _owner_name(self, owner_id: int, owner_names: dict[int, str]) -> str:
+        cached_name = owner_names.get(owner_id)
+        if cached_name is not None:
+            return cached_name
+        owner_name = self._owners.get_by_id(owner_id).name
+        owner_names[owner_id] = owner_name
+        return owner_name
 
 
 def _asset_view(asset: Asset, owner_name: str) -> AssetView:
@@ -75,29 +97,38 @@ def _asset_view(asset: Asset, owner_name: str) -> AssetView:
     )
 
 
-def _clean_new_asset(new_asset: NewAsset) -> NewAsset:
-    cleaned_fields = _clean_writable_fields(new_asset)
+def _as_new_asset(fields: AssetFields) -> NewAsset:
     return NewAsset(
-        name=cleaned_fields.name,
-        asset_type=cleaned_fields.asset_type,
-        environment=cleaned_fields.environment,
-        expiry_date=cleaned_fields.expiry_date,
-        owner_id=cleaned_fields.owner_id,
-        service_name=cleaned_fields.service_name,
-        notes=cleaned_fields.notes,
+        name=fields.name,
+        asset_type=fields.asset_type,
+        environment=fields.environment,
+        expiry_date=fields.expiry_date,
+        owner_id=fields.owner_id,
+        service_name=fields.service_name,
+        notes=fields.notes,
     )
 
 
-def _clean_writable_fields(fields: WritableAssetFields) -> AssetUpdate:
+def _as_asset_update(fields: AssetFields) -> AssetUpdate:
     return AssetUpdate(
-        name=_require_text(fields.name, "Asset name must not be empty."),
+        name=fields.name,
+        asset_type=fields.asset_type,
+        environment=fields.environment,
+        expiry_date=fields.expiry_date,
+        owner_id=fields.owner_id,
+        service_name=fields.service_name,
+        notes=fields.notes,
+    )
+
+
+def _clean_asset_fields(fields: AssetFields) -> AssetFields:
+    return AssetFields(
+        name=_require_text(fields.name, EMPTY_ASSET_NAME),
         asset_type=_clean_asset_type(fields.asset_type),
         environment=_clean_environment(fields.environment),
         expiry_date=_require_expiry_date(fields.expiry_date),
         owner_id=fields.owner_id,
-        service_name=_require_text(
-            fields.service_name, "Service name must not be empty."
-        ),
+        service_name=_require_text(fields.service_name, EMPTY_SERVICE_NAME),
         notes=fields.notes.strip(),
     )
 
@@ -106,7 +137,7 @@ def _clean_asset_type(asset_type: str) -> str:
     return _require_allowed_value(
         asset_type,
         ALLOWED_ASSET_TYPES,
-        _allowed_value_message("Asset type", ALLOWED_ASSET_TYPES),
+        _allowed_value_message(ASSET_TYPE_FIELD, ALLOWED_ASSET_TYPES),
     )
 
 
@@ -114,7 +145,7 @@ def _clean_environment(environment: str) -> str:
     return _require_allowed_value(
         environment,
         ALLOWED_ENVIRONMENTS,
-        _allowed_value_message("Asset environment", ALLOWED_ENVIRONMENTS),
+        _allowed_value_message(ASSET_ENVIRONMENT_FIELD, ALLOWED_ENVIRONMENTS),
     )
 
 
@@ -138,9 +169,7 @@ def _require_expiry_date(expiry_date: str) -> str:
     try:
         return _parse_expiry_date(expiry_date)
     except ValueError as error:
-        raise AssetValidationError(
-            "Expiry date must be a valid YYYY-MM-DD."
-        ) from error
+        raise AssetValidationError(INVALID_EXPIRY_DATE) from error
 
 
 def _parse_expiry_date(expiry_date: str) -> str:

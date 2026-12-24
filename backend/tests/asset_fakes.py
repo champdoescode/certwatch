@@ -1,28 +1,15 @@
 """In-memory fakes for asset service tests."""
 
-from certwatch.domain.asset import (
-    LIFECYCLE_STATUS_ACTIVE,
-    Asset,
-    AssetUpdate,
-    NewAsset,
-)
-from certwatch.domain.errors import AssetNotFoundError, OwnerNotFoundError
+from certwatch.domain.asset import Asset, AssetUpdate, NewAsset
+from certwatch.domain.asset_errors import AssetNotFoundError
+from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 from certwatch.domain.owner import Owner
 from certwatch.services.asset_service import AssetService
+from tests.owner_fakes import InMemoryOwnerLookup
 
-
-class InMemoryOwnerLookup:
-    def __init__(self) -> None:
-        self._owners: dict[int, Owner] = {}
-
-    def add(self, owner: Owner) -> None:
-        self._owners[owner.id] = owner
-
-    def get_by_id(self, owner_id: int) -> Owner:
-        owner = self._owners.get(owner_id)
-        if owner is None:
-            raise OwnerNotFoundError(owner_id)
-        return owner
+DEFAULT_OWNER_ID = 1
+DEFAULT_OWNER_NAME = "Alice Platform"
+DEFAULT_OWNER_EMAIL = "alice@example.com"
 
 
 class InMemoryAssetRepository:
@@ -47,7 +34,7 @@ class InMemoryAssetRepository:
         return asset
 
     def list_all(self) -> list[Asset]:
-        return list(self._assets)
+        return sorted(self._assets, key=_asset_list_order)
 
     def get_by_id(self, asset_id: int) -> Asset:
         for asset in self._assets:
@@ -64,6 +51,18 @@ class InMemoryAssetRepository:
         raise AssetNotFoundError(asset_id)
 
 
+def service_with_owner() -> AssetService:
+    owners = InMemoryOwnerLookup()
+    owners.add(
+        Owner(
+            id=DEFAULT_OWNER_ID,
+            name=DEFAULT_OWNER_NAME,
+            email=DEFAULT_OWNER_EMAIL,
+        )
+    )
+    return AssetService(InMemoryAssetRepository(), owners)
+
+
 def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:
     return Asset(
         id=asset.id,
@@ -78,7 +77,5 @@ def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:
     )
 
 
-def service_with_owner() -> AssetService:
-    owners = InMemoryOwnerLookup()
-    owners.add(Owner(id=1, name="Alice Platform", email="alice@example.com"))
-    return AssetService(InMemoryAssetRepository(), owners)
+def _asset_list_order(asset: Asset) -> tuple[str, int]:
+    return (asset.name, asset.id)

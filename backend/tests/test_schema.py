@@ -6,10 +6,11 @@ from certwatch.db.schema import (
     OWNERS_TABLE,
     RENEWALS_TABLE,
     SCHEMA_STATEMENTS,
+    TRACKED_TABLES,
     UPDATED_AT_COLUMN,
     apply_schema,
 )
-
+from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 
 FORBIDDEN_SECRET_COLUMNS = (
     "secret_value",
@@ -17,8 +18,7 @@ FORBIDDEN_SECRET_COLUMNS = (
     "password",
     "private_key",
 )
-
-TRACKED_TABLES = (OWNERS_TABLE, ASSETS_TABLE, RENEWALS_TABLE)
+CREATE_TABLE_PREFIX = "create table"
 
 
 class RecordingConnection:
@@ -45,7 +45,7 @@ def test_each_create_table_includes_created_at_and_updated_at() -> None:
     create_statements = [
         statement.lower()
         for statement in SCHEMA_STATEMENTS
-        if statement.lower().lstrip().startswith("create table")
+        if statement.lower().lstrip().startswith(CREATE_TABLE_PREFIX)
     ]
 
     assert len(create_statements) == len(TRACKED_TABLES)
@@ -73,6 +73,12 @@ def test_schema_does_not_store_secret_value_columns() -> None:
 
     for column_name in FORBIDDEN_SECRET_COLUMNS:
         assert column_name not in schema_sql
+
+
+def test_schema_defaults_new_assets_to_active() -> None:
+    schema_sql = "\n".join(SCHEMA_STATEMENTS).lower()
+
+    assert f"default '{LIFECYCLE_STATUS_ACTIVE}'" in schema_sql
 
 
 def test_apply_schema_runs_every_statement_and_commits() -> None:

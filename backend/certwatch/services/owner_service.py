@@ -1,12 +1,24 @@
 """Owner registration and listing rules."""
 
 import re
+from typing import Protocol
 
-from certwatch.domain.errors import DuplicateOwnerEmailError, OwnerValidationError
 from certwatch.domain.owner import Owner
-from certwatch.repositories.owner_repository import OwnerStore
+from certwatch.domain.owner_errors import DuplicateOwnerEmailError, OwnerValidationError
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMPTY_OWNER_NAME = "Owner name must not be empty."
+INVALID_OWNER_EMAIL = "Owner email must be a valid email address."
+
+
+class OwnerStore(Protocol):
+    def add(self, name: str, email: str) -> Owner: ...
+
+    def list_all(self) -> list[Owner]: ...
+
+    def email_exists(self, email: str) -> bool: ...
+
+    def get_by_id(self, owner_id: int) -> Owner: ...
 
 
 class OwnerService:
@@ -27,12 +39,12 @@ class OwnerService:
 def _require_name(name: str) -> str:
     cleaned_name = name.strip()
     if cleaned_name == "":
-        raise OwnerValidationError("Owner name must not be empty.")
+        raise OwnerValidationError(EMPTY_OWNER_NAME)
     return cleaned_name
 
 
 def _require_email(email: str) -> str:
     cleaned_email = email.strip().lower()
     if EMAIL_PATTERN.fullmatch(cleaned_email) is None:
-        raise OwnerValidationError("Owner email must be a valid email address.")
+        raise OwnerValidationError(INVALID_OWNER_EMAIL)
     return cleaned_email
