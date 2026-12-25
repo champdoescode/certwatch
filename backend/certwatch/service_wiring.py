@@ -1,4 +1,4 @@
-"""Build console services from settings and repositories."""
+"""Build application services from settings and repositories."""
 
 from dataclasses import dataclass
 
@@ -24,7 +24,7 @@ from certwatch.services import (
 
 
 @dataclass(frozen=True)
-class ConsoleServices:
+class AppServices:
     owners: OwnerService
     assets: AssetService
     renewals: RenewalService
@@ -32,7 +32,7 @@ class ConsoleServices:
     demo_seed: DemoSeedService
 
 
-def build_console_services() -> ConsoleServices:
+def build_services() -> AppServices:
     settings = load_settings()
     owner_repository = PostgresOwnerRepository(settings)
     asset_repository = PostgresAssetRepository(settings)
@@ -45,7 +45,7 @@ def build_console_services() -> ConsoleServices:
         expiry,
     )
     renewals = _renewal_service(settings, asset_repository, clock)
-    return ConsoleServices(
+    return AppServices(
         owners=owners,
         assets=assets,
         renewals=renewals,
