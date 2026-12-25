@@ -1,15 +1,17 @@
-"""Asset summary counts for operational reports."""
+"""Asset summary counts and classified report lists."""
 
 from typing import Protocol
 
-from certwatch.domain.asset import Asset
+from certwatch.domain.asset import Asset, AssetView
 from certwatch.domain.asset_values import (
     EXPIRY_STATUS_DUE_SOON,
     EXPIRY_STATUS_OK,
     EXPIRY_STATUS_OVERDUE,
 )
 from certwatch.domain.owner import Owner
-from certwatch.domain.report import AssetSummary, ClassifiedAsset
+from certwatch.domain.report import AssetSummary
+from certwatch.services.asset_validation import require_environment
+from certwatch.services.asset_view import classified_asset_view
 from certwatch.services.expiry_classifier import ExpiryClassifier
 from certwatch.services.report_counts import (
     environment_counts,
@@ -52,7 +54,23 @@ class ReportService:
             counts_by_owner=owner_counts(classified_assets),
         )
 
-    def _classified_assets(self) -> list[ClassifiedAsset]:
+    def list_assets_for_owner(self, owner_id: int) -> list[AssetView]:
+        self._owners.get_by_id(owner_id)
+        return [
+            asset
+            for asset in self._classified_assets()
+            if asset.owner_id == owner_id
+        ]
+
+    def list_assets_for_environment(self, environment: str) -> list[AssetView]:
+        cleaned_environment = require_environment(environment)
+        return [
+            asset
+            for asset in self._classified_assets()
+            if asset.environment == cleaned_environment
+        ]
+
+    def _classified_assets(self) -> list[AssetView]:
         owner_names: dict[int, str] = {}
         return [
             self._classified_asset(asset, owner_names)
@@ -61,13 +79,12 @@ class ReportService:
 
     def _classified_asset(
         self, asset: Asset, owner_names: dict[int, str]
-    ) -> ClassifiedAsset:
+    ) -> AssetView:
         classification = self._expiry.classify(asset.expiry_date)
-        return ClassifiedAsset(
-            environment=asset.environment,
-            owner_id=asset.owner_id,
-            owner_name=self._owner_name(asset.owner_id, owner_names),
-            expiry_status=classification.expiry_status,
+        return classified_asset_view(
+            asset,
+            self._owner_name(asset.owner_id, owner_names),
+            classification,
         )
 
     def _owner_name(self, owner_id: int, owner_names: dict[int, str]) -> str:

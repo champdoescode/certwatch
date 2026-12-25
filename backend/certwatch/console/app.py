@@ -30,6 +30,10 @@ from certwatch.console.menu import (
     REASSIGN_OWNER_LABEL,
     RENEW_ASSET,
     RENEW_ASSET_LABEL,
+    REPORT_BY_ENVIRONMENT,
+    REPORT_BY_ENVIRONMENT_LABEL,
+    REPORT_BY_OWNER,
+    REPORT_BY_OWNER_LABEL,
     SUMMARY_REPORT,
     SUMMARY_REPORT_LABEL,
     UPDATE_ASSET,
@@ -46,7 +50,11 @@ from certwatch.console.menu import (
 from certwatch.console.owner_actions import add_owner, list_owners
 from certwatch.console.reassignment_actions import reassign_owner
 from certwatch.console.renewal_actions import renew_asset, view_renewal_history
-from certwatch.console.report_actions import show_summary_report
+from certwatch.console.report_actions import (
+    show_report_by_environment,
+    show_report_by_owner,
+    show_summary_report,
+)
 from certwatch.console.service_wiring import ConsoleServices, build_console_services
 from certwatch.errors import CertWatchError
 
@@ -84,6 +92,8 @@ def _print_menu() -> None:
     print(f"{VIEW_RENEWAL_HISTORY}. {VIEW_RENEWAL_HISTORY_LABEL}")
     print(f"{REASSIGN_OWNER}. {REASSIGN_OWNER_LABEL}")
     print(f"{SUMMARY_REPORT}. {SUMMARY_REPORT_LABEL}")
+    print(f"{REPORT_BY_OWNER}. {REPORT_BY_OWNER_LABEL}")
+    print(f"{REPORT_BY_ENVIRONMENT}. {REPORT_BY_ENVIRONMENT_LABEL}")
     print(f"{EXIT}. {EXIT_LABEL}")
 
 
@@ -116,6 +126,8 @@ def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
         VIEW_RENEWAL_HISTORY: _view_renewal_history,
         REASSIGN_OWNER: _reassign_owner,
         SUMMARY_REPORT: _show_summary_report,
+        REPORT_BY_OWNER: _show_report_by_owner,
+        REPORT_BY_ENVIRONMENT: _show_report_by_environment,
     }
 
 
@@ -165,6 +177,14 @@ def _reassign_owner(services: ConsoleServices) -> None:
 
 def _show_summary_report(services: ConsoleServices) -> None:
     show_summary_report(services.reports)
+
+
+def _show_report_by_owner(services: ConsoleServices) -> None:
+    show_report_by_owner(services.owners, services.reports)
+
+
+def _show_report_by_environment(services: ConsoleServices) -> None:
+    show_report_by_environment(services.reports)
 
 
 def _invalid_choice_message() -> str:

@@ -10,14 +10,6 @@ class GroupCount:
 
 
 @dataclass(frozen=True)
-class ClassifiedAsset:
-    environment: str
-    owner_id: int
-    owner_name: str
-    expiry_status: str
-
-
-@dataclass(frozen=True)
 class AssetSummary:
     total_assets: int
     overdue_count: int

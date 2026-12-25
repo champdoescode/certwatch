@@ -1,4 +1,4 @@
-"""Console copy for summary reporting."""
+"""Console copy for summary and list reports."""
 
 TOTAL_ASSETS_LINE = "Total assets: {total_assets}"
 OVERDUE_LINE = "Overdue: {overdue_count}"
@@ -7,3 +7,5 @@ OK_LINE = "OK: {ok_count}"
 BY_ENVIRONMENT_HEADING = "By environment:"
 BY_OWNER_HEADING = "By owner:"
 GROUP_COUNT_LINE = "  {label}: {count}"
+NO_OWNER_ASSETS_MESSAGE = "No assets for this owner."
+NO_ENVIRONMENT_ASSETS_MESSAGE = "No assets in this environment."

@@ -42,11 +42,19 @@ def clean_asset_fields(fields: AssetFields) -> AssetFields:
     return AssetFields(
         name=_require_text(fields.name, EMPTY_ASSET_NAME),
         asset_type=_clean_asset_type(fields.asset_type),
-        environment=_clean_environment(fields.environment),
+        environment=require_environment(fields.environment),
         expiry_date=require_expiry_date(fields.expiry_date),
         owner_id=fields.owner_id,
         service_name=_require_text(fields.service_name, EMPTY_SERVICE_NAME),
         notes=fields.notes.strip(),
+    )
+
+
+def require_environment(environment: str) -> str:
+    return _require_allowed_value(
+        environment,
+        ALLOWED_ENVIRONMENTS,
+        _allowed_value_message(ASSET_ENVIRONMENT_FIELD, ALLOWED_ENVIRONMENTS),
     )
 
 
@@ -55,14 +63,6 @@ def _clean_asset_type(asset_type: str) -> str:
         asset_type,
         ALLOWED_ASSET_TYPES,
         _allowed_value_message(ASSET_TYPE_FIELD, ALLOWED_ASSET_TYPES),
-    )
-
-
-def _clean_environment(environment: str) -> str:
-    return _require_allowed_value(
-        environment,
-        ALLOWED_ENVIRONMENTS,
-        _allowed_value_message(ASSET_ENVIRONMENT_FIELD, ALLOWED_ENVIRONMENTS),
     )
 
 
