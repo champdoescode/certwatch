@@ -15,6 +15,7 @@ from certwatch.domain.asset_values import (
 )
 from certwatch.domain.owner import Owner
 from certwatch.services.asset_validation import as_asset_update, as_new_asset
+from certwatch.services.asset_view import classified_asset_view
 from certwatch.services.expiry_classifier import ExpiryClassifier
 
 
@@ -90,20 +91,7 @@ class AssetService:
 
     def _asset_view(self, asset: Asset, owner_name: str) -> AssetView:
         classification = self._expiry.classify(asset.expiry_date)
-        return AssetView(
-            id=asset.id,
-            name=asset.name,
-            asset_type=asset.asset_type,
-            environment=asset.environment,
-            expiry_date=asset.expiry_date,
-            owner_id=asset.owner_id,
-            owner_name=owner_name,
-            service_name=asset.service_name,
-            notes=asset.notes,
-            status=asset.status,
-            expiry_status=classification.expiry_status,
-            days_until_expiry=classification.days_until_expiry,
-        )
+        return classified_asset_view(asset, owner_name, classification)
 
     def _require_owner(self, owner_id: int) -> None:
         self._owners.get_by_id(owner_id)

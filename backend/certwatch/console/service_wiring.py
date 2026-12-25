@@ -17,6 +17,7 @@ from certwatch.services import (
     ExpiryClassifier,
     OwnerService,
     RenewalService,
+    ReportService,
 )
 
 
@@ -25,20 +26,23 @@ class ConsoleServices:
     owners: OwnerService
     assets: AssetService
     renewals: RenewalService
+    reports: ReportService
 
 
 def build_console_services() -> ConsoleServices:
     settings = load_settings()
     owner_repository = PostgresOwnerRepository(settings)
     asset_repository = PostgresAssetRepository(settings)
+    expiry = _expiry_classifier(settings.due_soon_days)
     return ConsoleServices(
         owners=OwnerService(owner_repository),
         assets=AssetService(
             asset_repository,
             owner_repository,
-            _expiry_classifier(settings.due_soon_days),
+            expiry,
         ),
         renewals=_renewal_service(settings, asset_repository),
+        reports=ReportService(asset_repository, owner_repository, expiry),
     )
 
 
