@@ -26,6 +26,8 @@ from certwatch.console.menu import (
     LIST_OWNERS,
     LIST_OWNERS_LABEL,
     MENU_CHOICES,
+    REASSIGN_OWNER,
+    REASSIGN_OWNER_LABEL,
     RENEW_ASSET,
     RENEW_ASSET_LABEL,
     UPDATE_ASSET,
@@ -40,6 +42,7 @@ from certwatch.console.menu import (
     VIEW_RENEWAL_HISTORY_LABEL,
 )
 from certwatch.console.owner_actions import add_owner, list_owners
+from certwatch.console.reassignment_actions import reassign_owner
 from certwatch.console.renewal_actions import renew_asset, view_renewal_history
 from certwatch.console.service_wiring import ConsoleServices, build_console_services
 from certwatch.errors import CertWatchError
@@ -76,6 +79,7 @@ def _print_menu() -> None:
     print(f"{VIEW_OVERDUE}. {VIEW_OVERDUE_LABEL}")
     print(f"{RENEW_ASSET}. {RENEW_ASSET_LABEL}")
     print(f"{VIEW_RENEWAL_HISTORY}. {VIEW_RENEWAL_HISTORY_LABEL}")
+    print(f"{REASSIGN_OWNER}. {REASSIGN_OWNER_LABEL}")
     print(f"{EXIT}. {EXIT_LABEL}")
 
 
@@ -106,6 +110,7 @@ def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
         VIEW_OVERDUE: _list_overdue_assets,
         RENEW_ASSET: _renew_asset,
         VIEW_RENEWAL_HISTORY: _view_renewal_history,
+        REASSIGN_OWNER: _reassign_owner,
     }
 
 
@@ -147,6 +152,10 @@ def _renew_asset(services: ConsoleServices) -> None:
 
 def _view_renewal_history(services: ConsoleServices) -> None:
     view_renewal_history(services.assets, services.renewals)
+
+
+def _reassign_owner(services: ConsoleServices) -> None:
+    reassign_owner(services.owners, services.assets)
 
 
 def _invalid_choice_message() -> str:

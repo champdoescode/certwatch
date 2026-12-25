@@ -1,4 +1,4 @@
-"""Asset registration, listing, detail, and update rules."""
+"""Asset registration, listing, detail, update, and owner reassignment."""
 
 from typing import Protocol
 
@@ -26,6 +26,8 @@ class AssetStore(Protocol):
     def get_by_id(self, asset_id: int) -> Asset: ...
 
     def update(self, asset_id: int, asset_update: AssetUpdate) -> Asset: ...
+
+    def update_owner(self, asset_id: int, owner_id: int) -> Asset: ...
 
 
 class OwnerLookup(Protocol):
@@ -69,6 +71,11 @@ class AssetService:
         cleaned_update = as_asset_update(asset_update)
         self._require_owner(cleaned_update.owner_id)
         return self._assets.update(asset_id, cleaned_update)
+
+    def reassign_owner(self, asset_id: int, new_owner_id: int) -> Asset:
+        self._require_asset(asset_id)
+        self._require_owner(new_owner_id)
+        return self._assets.update_owner(asset_id, new_owner_id)
 
     def _list_active_assets_by_expiry(self, expiry_status: str) -> list[AssetView]:
         return [
