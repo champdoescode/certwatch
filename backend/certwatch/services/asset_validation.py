@@ -1,7 +1,5 @@
 """Clean and validate writable asset fields."""
 
-from datetime import date
-
 from certwatch.domain.asset import AssetFields, AssetUpdate, NewAsset
 from certwatch.domain.asset_errors import AssetValidationError
 from certwatch.domain.asset_values import ALLOWED_ASSET_TYPES, ALLOWED_ENVIRONMENTS
@@ -10,9 +8,8 @@ from certwatch.services.asset_messages import (
     ASSET_TYPE_FIELD,
     EMPTY_ASSET_NAME,
     EMPTY_SERVICE_NAME,
-    EXPIRY_DATE_PATTERN,
-    INVALID_EXPIRY_DATE,
 )
+from certwatch.services.expiry_date import require_expiry_date
 
 
 def as_new_asset(fields: AssetFields) -> NewAsset:
@@ -46,7 +43,7 @@ def clean_asset_fields(fields: AssetFields) -> AssetFields:
         name=_require_text(fields.name, EMPTY_ASSET_NAME),
         asset_type=_clean_asset_type(fields.asset_type),
         environment=_clean_environment(fields.environment),
-        expiry_date=_require_expiry_date(fields.expiry_date),
+        expiry_date=require_expiry_date(fields.expiry_date),
         owner_id=fields.owner_id,
         service_name=_require_text(fields.service_name, EMPTY_SERVICE_NAME),
         notes=fields.notes.strip(),
@@ -83,21 +80,6 @@ def _require_allowed_value(
     if cleaned_value not in allowed_values:
         raise AssetValidationError(error_message)
     return cleaned_value
-
-
-def _require_expiry_date(expiry_date: str) -> str:
-    try:
-        return _parse_expiry_date(expiry_date)
-    except ValueError as error:
-        raise AssetValidationError(INVALID_EXPIRY_DATE) from error
-
-
-def _parse_expiry_date(expiry_date: str) -> str:
-    cleaned_date = expiry_date.strip()
-    if EXPIRY_DATE_PATTERN.fullmatch(cleaned_date) is None:
-        raise ValueError(cleaned_date)
-    date.fromisoformat(cleaned_date)
-    return cleaned_date
 
 
 def _allowed_value_message(field_name: str, allowed_values: tuple[str, ...]) -> str:

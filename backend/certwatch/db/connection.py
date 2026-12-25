@@ -47,6 +47,19 @@ def open_connection(settings: Settings) -> Iterator[DatabaseSession]:
         session.close()
 
 
+@contextmanager
+def open_transaction(settings: Settings) -> Iterator[DatabaseSession]:
+    session = DatabaseSession(_connect(settings))
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
 def ping_database(settings: Settings) -> str:
     try:
         return _ping_connected_database(settings)

@@ -1,10 +1,7 @@
 """Interactive console for current CertWatch operations."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
-from certwatch.clock import SystemClock
-from certwatch.config import load_settings
 from certwatch.console.asset_actions import (
     add_asset,
     list_assets,
@@ -29,6 +26,8 @@ from certwatch.console.menu import (
     LIST_OWNERS,
     LIST_OWNERS_LABEL,
     MENU_CHOICES,
+    RENEW_ASSET,
+    RENEW_ASSET_LABEL,
     UPDATE_ASSET,
     UPDATE_ASSET_LABEL,
     VIEW_ASSET,
@@ -39,16 +38,9 @@ from certwatch.console.menu import (
     VIEW_OVERDUE_LABEL,
 )
 from certwatch.console.owner_actions import add_owner, list_owners
+from certwatch.console.renewal_actions import renew_asset
+from certwatch.console.service_wiring import ConsoleServices, build_console_services
 from certwatch.errors import CertWatchError
-from certwatch.policies import DefaultExpiryPolicy
-from certwatch.repositories import PostgresAssetRepository, PostgresOwnerRepository
-from certwatch.services import AssetService, ExpiryClassifier, OwnerService
-
-
-@dataclass(frozen=True)
-class ConsoleServices:
-    owners: OwnerService
-    assets: AssetService
 
 
 def run_console() -> None:
@@ -59,7 +51,7 @@ def run_console() -> None:
 
 
 def _run_console_loop() -> None:
-    services = _build_services()
+    services = build_console_services()
     print(APP_TITLE)
     while True:
         _print_menu()
@@ -68,22 +60,6 @@ def _run_console_loop() -> None:
             print(GOODBYE_MESSAGE)
             return
         _handle_choice(services, choice)
-
-
-def _build_services() -> ConsoleServices:
-    settings = load_settings()
-    owner_repository = PostgresOwnerRepository(settings)
-    return ConsoleServices(
-        owners=OwnerService(owner_repository),
-        assets=AssetService(
-            PostgresAssetRepository(settings),
-            owner_repository,
-            ExpiryClassifier(
-                DefaultExpiryPolicy(settings.due_soon_days),
-                SystemClock(),
-            ),
-        ),
-    )
 
 
 def _print_menu() -> None:
@@ -96,6 +72,7 @@ def _print_menu() -> None:
     print(f"{UPDATE_ASSET}. {UPDATE_ASSET_LABEL}")
     print(f"{VIEW_DUE_SOON}. {VIEW_DUE_SOON_LABEL}")
     print(f"{VIEW_OVERDUE}. {VIEW_OVERDUE_LABEL}")
+    print(f"{RENEW_ASSET}. {RENEW_ASSET_LABEL}")
     print(f"{EXIT}. {EXIT_LABEL}")
 
 
@@ -124,6 +101,7 @@ def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
         UPDATE_ASSET: _update_asset,
         VIEW_DUE_SOON: _list_due_soon_assets,
         VIEW_OVERDUE: _list_overdue_assets,
+        RENEW_ASSET: _renew_asset,
     }
 
 
@@ -157,6 +135,10 @@ def _list_due_soon_assets(services: ConsoleServices) -> None:
 
 def _list_overdue_assets(services: ConsoleServices) -> None:
     list_overdue_assets(services.assets)
+
+
+def _renew_asset(services: ConsoleServices) -> None:
+    renew_asset(services.assets, services.renewals)
 
 
 def _invalid_choice_message() -> str:

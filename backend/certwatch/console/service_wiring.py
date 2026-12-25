@@ -1,0 +1,62 @@
+"""Build console services from settings and repositories."""
+
+from dataclasses import dataclass
+
+from certwatch.clock import SystemClock
+from certwatch.config import Settings, load_settings
+from certwatch.policies import DefaultExpiryPolicy
+from certwatch.repositories import (
+    PostgresAssetRepository,
+    PostgresOwnerRepository,
+    PostgresRenewalRepository,
+    PostgresRenewalWriter,
+)
+from certwatch.services import (
+    AssetService,
+    ExpiryClassifier,
+    OwnerService,
+    RenewalService,
+)
+
+
+@dataclass(frozen=True)
+class ConsoleServices:
+    owners: OwnerService
+    assets: AssetService
+    renewals: RenewalService
+
+
+def build_console_services() -> ConsoleServices:
+    settings = load_settings()
+    owner_repository = PostgresOwnerRepository(settings)
+    asset_repository = PostgresAssetRepository(settings)
+    return ConsoleServices(
+        owners=OwnerService(owner_repository),
+        assets=AssetService(
+            asset_repository,
+            owner_repository,
+            _expiry_classifier(settings.due_soon_days),
+        ),
+        renewals=_renewal_service(settings, asset_repository),
+    )
+
+
+def _expiry_classifier(due_soon_days: int) -> ExpiryClassifier:
+    return ExpiryClassifier(
+        DefaultExpiryPolicy(due_soon_days),
+        SystemClock(),
+    )
+
+
+def _renewal_service(
+    settings: Settings, asset_repository: PostgresAssetRepository
+) -> RenewalService:
+    return RenewalService(
+        asset_repository,
+        PostgresRenewalWriter(
+            settings,
+            asset_repository,
+            PostgresRenewalRepository(),
+        ),
+        SystemClock(),
+    )
