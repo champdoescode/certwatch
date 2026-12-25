@@ -5,13 +5,11 @@ from certwatch.db.connection import open_transaction
 from certwatch.db.session import DatabaseQueryError
 from certwatch.domain.asset import Asset
 from certwatch.domain.renewal import NewRenewal
-from certwatch.errors import CertWatchError
 from certwatch.repositories.asset_repository import PostgresAssetRepository
-from certwatch.repositories.renewal_repository import PostgresRenewalRepository
-
-
-class RenewalRepositoryError(CertWatchError):
-    """Raised when a renewal database operation fails."""
+from certwatch.repositories.renewal_repository import (
+    PostgresRenewalRepository,
+    RenewalRepositoryError,
+)
 
 
 class PostgresRenewalWriter:

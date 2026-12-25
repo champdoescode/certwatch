@@ -1,7 +1,10 @@
 """PostgreSQL persistence for renewals."""
 
-from certwatch.db.session import DatabaseRow, DatabaseSession
+from certwatch.config.settings import Settings
+from certwatch.db.connection import open_connection
+from certwatch.db.session import DatabaseQueryError, DatabaseRow, DatabaseSession
 from certwatch.domain.renewal import NewRenewal, Renewal
+from certwatch.errors import CertWatchError
 from certwatch.repositories.renewal_sql import (
     COLUMN_ASSET_ID,
     COLUMN_ID,
@@ -10,14 +13,35 @@ from certwatch.repositories.renewal_sql import (
     COLUMN_OLD_EXPIRY_DATE,
     COLUMN_RENEWED_ON,
     INSERT_RENEWAL,
+    SELECT_RENEWALS_FOR_ASSET,
 )
 
 
+class RenewalRepositoryError(CertWatchError):
+    """Raised when a renewal database operation fails."""
+
+
 class PostgresRenewalRepository:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
     def add(self, session: DatabaseSession, new_renewal: NewRenewal) -> Renewal:
         return _renewal_from_row(
             session.require_one(INSERT_RENEWAL, _insert_values(new_renewal))
         )
+
+    def list_for_asset(self, asset_id: int) -> list[Renewal]:
+        try:
+            return self._fetch_renewals(asset_id)
+        except DatabaseQueryError as error:
+            raise RenewalRepositoryError(
+                f"Could not list renewal history for asset #{asset_id}."
+            ) from error
+
+    def _fetch_renewals(self, asset_id: int) -> list[Renewal]:
+        with open_connection(self._settings) as session:
+            rows = session.fetch_all(SELECT_RENEWALS_FOR_ASSET, (asset_id,))
+        return [_renewal_from_row(row) for row in rows]
 
 
 def _insert_values(new_renewal: NewRenewal) -> tuple[object, ...]:

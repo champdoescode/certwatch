@@ -24,11 +24,11 @@ DEFAULT_OWNER_EMAIL = "alice@example.com"
 class RenewalHarness:
     service: RenewalService
     assets: InMemoryAssetRepository
-    writer: "InMemoryRenewalWriter"
+    store: "InMemoryRenewalStore"
     asset: Asset
 
 
-class InMemoryRenewalWriter:
+class InMemoryRenewalStore:
     def __init__(self, assets: InMemoryAssetRepository) -> None:
         self._assets = assets
         self.recorded_renewals: list[Renewal] = []
@@ -44,6 +44,13 @@ class InMemoryRenewalWriter:
         self._next_id += 1
         return updated_asset
 
+    def list_for_asset(self, asset_id: int) -> list[Renewal]:
+        return [
+            renewal
+            for renewal in self.recorded_renewals
+            if renewal.asset_id == asset_id
+        ]
+
 
 def harness_with_asset() -> RenewalHarness:
     assets = InMemoryAssetRepository()
@@ -56,11 +63,11 @@ def harness_with_asset() -> RenewalHarness:
         )
     )
     saved_asset = asset_service(assets, owners).add_asset(valid_new_asset())
-    writer = InMemoryRenewalWriter(assets)
+    store = InMemoryRenewalStore(assets)
     return RenewalHarness(
-        service=RenewalService(assets, writer, FixedClock(TEST_TODAY)),
+        service=RenewalService(assets, store, FixedClock(TEST_TODAY)),
         assets=assets,
-        writer=writer,
+        store=store,
         asset=saved_asset,
     )
 

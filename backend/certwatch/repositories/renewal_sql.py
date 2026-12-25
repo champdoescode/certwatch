@@ -11,6 +11,10 @@ INSERT_RENEWAL = (
     f") VALUES (%s, %s, %s, %s, %s) "
     f"RETURNING {RENEWAL_COLUMNS}"
 )
+SELECT_RENEWALS_FOR_ASSET = (
+    f"SELECT {RENEWAL_COLUMNS} FROM {RENEWALS_TABLE} "
+    f"WHERE asset_id = %s ORDER BY id"
+)
 
 COLUMN_ID = "id"
 COLUMN_ASSET_ID = "asset_id"

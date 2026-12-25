@@ -9,6 +9,7 @@ from certwatch.repositories import (
     PostgresAssetRepository,
     PostgresOwnerRepository,
     PostgresRenewalRepository,
+    PostgresRenewalStore,
     PostgresRenewalWriter,
 )
 from certwatch.services import (
@@ -51,12 +52,16 @@ def _expiry_classifier(due_soon_days: int) -> ExpiryClassifier:
 def _renewal_service(
     settings: Settings, asset_repository: PostgresAssetRepository
 ) -> RenewalService:
+    renewal_repository = PostgresRenewalRepository(settings)
     return RenewalService(
         asset_repository,
-        PostgresRenewalWriter(
-            settings,
-            asset_repository,
-            PostgresRenewalRepository(),
+        PostgresRenewalStore(
+            PostgresRenewalWriter(
+                settings,
+                asset_repository,
+                renewal_repository,
+            ),
+            renewal_repository,
         ),
         SystemClock(),
     )

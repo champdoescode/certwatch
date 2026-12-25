@@ -31,7 +31,7 @@ def test_renew_asset_stores_the_old_and_new_expiry_dates() -> None:
 
     harness.service.renew_asset(_renewal_request(harness))
 
-    recorded = harness.writer.recorded_renewals[0]
+    recorded = harness.store.recorded_renewals[0]
     assert recorded.old_expiry_date == SAME_EXPIRY_DATE
     assert recorded.new_expiry_date == LATER_EXPIRY_DATE
 
@@ -41,7 +41,7 @@ def test_renew_asset_records_renewed_on_from_today() -> None:
 
     harness.service.renew_asset(_renewal_request(harness))
 
-    assert harness.writer.recorded_renewals[0].renewed_on == RENEWED_ON
+    assert harness.store.recorded_renewals[0].renewed_on == RENEWED_ON
 
 
 def test_renew_asset_trims_the_optional_note() -> None:
@@ -51,7 +51,7 @@ def test_renew_asset_trims_the_optional_note() -> None:
         _renewal_request(harness, note=PADDED_NOTE)
     )
 
-    assert harness.writer.recorded_renewals[0].note == TRIMMED_NOTE
+    assert harness.store.recorded_renewals[0].note == TRIMMED_NOTE
 
 
 def test_renew_asset_accepts_an_empty_note() -> None:
@@ -59,7 +59,7 @@ def test_renew_asset_accepts_an_empty_note() -> None:
 
     harness.service.renew_asset(_renewal_request(harness, note="   "))
 
-    assert harness.writer.recorded_renewals[0].note == ""
+    assert harness.store.recorded_renewals[0].note == ""
 
 
 def test_renew_asset_rejects_a_missing_asset() -> None:
@@ -120,7 +120,7 @@ def test_rejected_renewal_writes_no_history() -> None:
             _renewal_request(harness, new_expiry_date=EARLIER_EXPIRY_DATE)
         )
 
-    assert harness.writer.recorded_renewals == []
+    assert harness.store.recorded_renewals == []
 
 
 def _renewal_request(
