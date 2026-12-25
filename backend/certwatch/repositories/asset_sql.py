@@ -27,6 +27,11 @@ UPDATE_ASSET_EXPIRY = (
     f"WHERE id = %s "
     f"RETURNING {ASSET_COLUMNS}"
 )
+UPDATE_ASSET_OWNER = (
+    f"UPDATE {ASSETS_TABLE} SET owner_id = %s "
+    f"WHERE id = %s "
+    f"RETURNING {ASSET_COLUMNS}"
+)
 
 COLUMN_ID = "id"
 COLUMN_NAME = "name"
