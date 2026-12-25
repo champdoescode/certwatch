@@ -10,6 +10,7 @@ from certwatch.console.asset_actions import (
     update_asset,
     view_asset,
 )
+from certwatch.console.demo_seed_actions import load_demo_data
 from certwatch.console.menu import (
     ADD_ASSET,
     ADD_ASSET_LABEL,
@@ -25,6 +26,8 @@ from certwatch.console.menu import (
     LIST_ASSETS_LABEL,
     LIST_OWNERS,
     LIST_OWNERS_LABEL,
+    LOAD_DEMO_DATA,
+    LOAD_DEMO_DATA_LABEL,
     MENU_CHOICES,
     REASSIGN_OWNER,
     REASSIGN_OWNER_LABEL,
@@ -94,6 +97,7 @@ def _print_menu() -> None:
     print(f"{SUMMARY_REPORT}. {SUMMARY_REPORT_LABEL}")
     print(f"{REPORT_BY_OWNER}. {REPORT_BY_OWNER_LABEL}")
     print(f"{REPORT_BY_ENVIRONMENT}. {REPORT_BY_ENVIRONMENT_LABEL}")
+    print(f"{LOAD_DEMO_DATA}. {LOAD_DEMO_DATA_LABEL}")
     print(f"{EXIT}. {EXIT_LABEL}")
 
 
@@ -128,6 +132,7 @@ def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
         SUMMARY_REPORT: _show_summary_report,
         REPORT_BY_OWNER: _show_report_by_owner,
         REPORT_BY_ENVIRONMENT: _show_report_by_environment,
+        LOAD_DEMO_DATA: _load_demo_data,
     }
 
 
@@ -185,6 +190,10 @@ def _show_report_by_owner(services: ConsoleServices) -> None:
 
 def _show_report_by_environment(services: ConsoleServices) -> None:
     show_report_by_environment(services.reports)
+
+
+def _load_demo_data(services: ConsoleServices) -> None:
+    load_demo_data(services.demo_seed)
 
 
 def _invalid_choice_message() -> str:
