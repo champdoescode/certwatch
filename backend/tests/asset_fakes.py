@@ -1,5 +1,6 @@
 """In-memory fakes for asset service tests."""
 
+from dataclasses import replace
 from datetime import date
 
 from certwatch.config.settings_keys import DEFAULT_DUE_SOON_DAYS
@@ -57,6 +58,14 @@ class InMemoryAssetRepository:
                 return updated_asset
         raise AssetNotFoundError(asset_id)
 
+    def update_expiry(self, asset_id: int, expiry_date: str) -> Asset:
+        for index, asset in enumerate(self._assets):
+            if asset.id == asset_id:
+                updated_asset = _asset_with_expiry(asset, expiry_date)
+                self._assets[index] = updated_asset
+                return updated_asset
+        raise AssetNotFoundError(asset_id)
+
 
 def default_expiry_classifier(today: date = TEST_TODAY) -> ExpiryClassifier:
     return ExpiryClassifier(
@@ -97,6 +106,10 @@ def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:
         notes=asset_update.notes,
         status=asset.status,
     )
+
+
+def _asset_with_expiry(asset: Asset, expiry_date: str) -> Asset:
+    return replace(asset, expiry_date=expiry_date)
 
 
 def _asset_list_order(asset: Asset) -> tuple[str, int]:

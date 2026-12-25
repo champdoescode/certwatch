@@ -3,6 +3,7 @@
 from certwatch.services.asset_service import AssetService, AssetStore, OwnerLookup
 from certwatch.services.expiry_classifier import ExpiryClassifier
 from certwatch.services.owner_service import OwnerService, OwnerStore
+from certwatch.services.renewal_service import RenewalService
 
 __all__ = [
     "AssetService",
@@ -11,4 +12,5 @@ __all__ = [
     "OwnerLookup",
     "OwnerService",
     "OwnerStore",
+    "RenewalService",
 ]

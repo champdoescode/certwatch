@@ -5,6 +5,7 @@ from certwatch.db.connection import open_connection
 from certwatch.db.session import (
     DatabaseQueryError,
     DatabaseRow,
+    DatabaseSession,
     ForeignKeyConstraintError,
     MissingDatabaseRowError,
 )
@@ -27,6 +28,7 @@ from certwatch.repositories.asset_sql import (
     SELECT_ASSET_BY_ID,
     SELECT_ASSETS,
     UPDATE_ASSET,
+    UPDATE_ASSET_EXPIRY,
 )
 
 
@@ -72,6 +74,14 @@ class PostgresAssetRepository:
                 f"Could not update asset #{asset_id}."
             ) from error
 
+    def update_expiry(
+        self, session: DatabaseSession, asset_id: int, expiry_date: str
+    ) -> Asset:
+        try:
+            return self._update_expiry_row(session, asset_id, expiry_date)
+        except MissingDatabaseRowError as error:
+            raise AssetNotFoundError(asset_id) from error
+
     def _insert_asset(self, new_asset: NewAsset) -> Asset:
         try:
             return self._insert_asset_row(new_asset)
@@ -116,6 +126,13 @@ class PostgresAssetRepository:
             )
             session.commit()
         return _asset_from_row(row)
+
+    def _update_expiry_row(
+        self, session: DatabaseSession, asset_id: int, expiry_date: str
+    ) -> Asset:
+        return _asset_from_row(
+            session.require_one(UPDATE_ASSET_EXPIRY, (expiry_date, asset_id))
+        )
 
 
 def _insert_values(new_asset: NewAsset) -> tuple[object, ...]:
