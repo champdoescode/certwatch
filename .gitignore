@@ -21,8 +21,10 @@ build/
 .coverage
 htmlcov/
 
-# Frontend (when scaffolded later)
+# Frontend
 frontend/node_modules/
+frontend/.next/
+frontend/out/
 frontend/dist/
 frontend/.env
 frontend/.env.local
