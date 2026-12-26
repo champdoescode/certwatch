@@ -1,13 +1,14 @@
-"""HTTP routes for asset add, list, view, and update."""
+"""HTTP routes for asset add, list, view, update, and owner reassignment."""
 
 from http import HTTPStatus
 
 from fastapi import APIRouter, Depends
 
-from certwatch.api.api_messages import ASSET_PATH, ASSETS_PATH
+from certwatch.api.api_messages import ASSET_OWNER_PATH, ASSET_PATH, ASSETS_PATH
 from certwatch.api.json_mapping import asset_view_json
 from certwatch.api.request_models import (
     AssetWriteRequest,
+    OwnerReassignRequest,
     asset_update_from_request,
     new_asset_from_request,
 )
@@ -52,4 +53,14 @@ def update_asset(
     services.assets.update_asset(
         asset_id, asset_update_from_request(payload)
     )
+    return asset_view_json(services.assets.get_asset(asset_id))
+
+
+@asset_router.put(ASSET_OWNER_PATH)
+def reassign_owner(
+    asset_id: int,
+    payload: OwnerReassignRequest,
+    services: AppServices = Depends(current_services),
+) -> dict[str, object]:
+    services.assets.reassign_owner(asset_id, payload.owner_id)
     return asset_view_json(services.assets.get_asset(asset_id))
