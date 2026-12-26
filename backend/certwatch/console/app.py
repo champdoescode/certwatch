@@ -137,7 +137,7 @@ def _menu_actions() -> dict[str, Callable[[AppServices], None]]:
 
 
 def _add_owner(services: AppServices) -> None:
-    add_owner(services.owners)
+    add_owner(services)
 
 
 def _list_owners(services: AppServices) -> None:
@@ -145,7 +145,7 @@ def _list_owners(services: AppServices) -> None:
 
 
 def _add_asset(services: AppServices) -> None:
-    add_asset(services.owners, services.assets)
+    add_asset(services)
 
 
 def _list_assets(services: AppServices) -> None:

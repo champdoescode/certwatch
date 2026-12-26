@@ -10,6 +10,7 @@ class AssetFields:
     environment: str
     expiry_date: str
     owner_id: int
+    project_id: int
     service_name: str
     notes: str = ""
 
@@ -32,6 +33,7 @@ class Asset:
     environment: str
     expiry_date: str
     owner_id: int
+    project_id: int
     service_name: str
     notes: str
     status: str
@@ -46,6 +48,8 @@ class AssetView:
     expiry_date: str
     owner_id: int
     owner_name: str
+    project_id: int
+    project_name: str
     service_name: str
     notes: str
     status: str

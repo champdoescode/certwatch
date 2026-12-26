@@ -6,6 +6,7 @@ from certwatch.api.api_messages import OWNERS_PATH
 from certwatch.domain.owner_errors import DuplicateOwnerEmailError
 from certwatch.services.owner_service import EMPTY_OWNER_NAME
 from tests.api_fakes import api_client
+from tests.auth_fakes import TEST_OWNER_PASSWORD
 
 OWNER_NAME = "Alice Platform"
 OWNER_EMAIL = "alice@example.com"
@@ -20,7 +21,7 @@ def test_add_owner_returns_the_saved_owner() -> None:
     client = api_client()
 
     response = client.post(
-        OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL}
+        OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL, "password": TEST_OWNER_PASSWORD}
     )
 
     assert response.status_code == HTTPStatus.CREATED
@@ -36,7 +37,11 @@ def test_add_owner_uses_service_name_and_email_rules() -> None:
 
     response = client.post(
         OWNERS_PATH,
-        json={"name": PADDED_OWNER_NAME, "email": MIXED_CASE_EMAIL},
+        json={
+            "name": PADDED_OWNER_NAME,
+            "email": MIXED_CASE_EMAIL,
+            "password": TEST_OWNER_PASSWORD,
+        },
     )
 
     assert response.json()["name"] == OWNER_NAME
@@ -47,7 +52,8 @@ def test_add_owner_rejects_an_empty_name() -> None:
     client = api_client()
 
     response = client.post(
-        OWNERS_PATH, json={"name": "   ", "email": OWNER_EMAIL}
+        OWNERS_PATH,
+        json={"name": "   ", "email": OWNER_EMAIL, "password": TEST_OWNER_PASSWORD},
     )
 
     assert response.status_code == HTTPStatus.BAD_REQUEST
@@ -56,10 +62,15 @@ def test_add_owner_rejects_an_empty_name() -> None:
 
 def test_add_owner_rejects_a_duplicate_email() -> None:
     client = api_client()
-    client.post(OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL})
+    client.post(OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL, "password": TEST_OWNER_PASSWORD})
 
     response = client.post(
-        OWNERS_PATH, json={"name": SECOND_OWNER_NAME, "email": OWNER_EMAIL}
+        OWNERS_PATH,
+        json={
+            "name": SECOND_OWNER_NAME,
+            "email": OWNER_EMAIL,
+            "password": TEST_OWNER_PASSWORD,
+        },
     )
 
     assert response.status_code == HTTPStatus.CONFLICT
@@ -79,10 +90,14 @@ def test_list_owners_returns_an_empty_list() -> None:
 
 def test_list_owners_returns_saved_owners() -> None:
     client = api_client()
-    client.post(OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL})
+    client.post(OWNERS_PATH, json={"name": OWNER_NAME, "email": OWNER_EMAIL, "password": TEST_OWNER_PASSWORD})
     client.post(
         OWNERS_PATH,
-        json={"name": SECOND_OWNER_NAME, "email": SECOND_OWNER_EMAIL},
+        json={
+            "name": SECOND_OWNER_NAME,
+            "email": SECOND_OWNER_EMAIL,
+            "password": TEST_OWNER_PASSWORD,
+        },
     )
 
     response = client.get(OWNERS_PATH)

@@ -20,6 +20,7 @@ def as_new_asset(fields: AssetFields) -> NewAsset:
         environment=cleaned_fields.environment,
         expiry_date=cleaned_fields.expiry_date,
         owner_id=cleaned_fields.owner_id,
+        project_id=cleaned_fields.project_id,
         service_name=cleaned_fields.service_name,
         notes=cleaned_fields.notes,
     )
@@ -33,6 +34,7 @@ def as_asset_update(fields: AssetFields) -> AssetUpdate:
         environment=cleaned_fields.environment,
         expiry_date=cleaned_fields.expiry_date,
         owner_id=cleaned_fields.owner_id,
+        project_id=cleaned_fields.project_id,
         service_name=cleaned_fields.service_name,
         notes=cleaned_fields.notes,
     )
@@ -45,6 +47,7 @@ def clean_asset_fields(fields: AssetFields) -> AssetFields:
         environment=require_environment(fields.environment),
         expiry_date=require_expiry_date(fields.expiry_date),
         owner_id=fields.owner_id,
+        project_id=fields.project_id,
         service_name=_require_text(fields.service_name, EMPTY_SERVICE_NAME),
         notes=fields.notes.strip(),
     )

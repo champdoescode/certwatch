@@ -128,6 +128,7 @@ def _padded_new_asset() -> NewAsset:
         environment=ENVIRONMENT_PROD,
         expiry_date="2027-01-15",
         owner_id=FIRST_OWNER_ID,
+        project_id=1,
         service_name="  edge-gateway  ",
         notes="  rotate before Friday  ",
     )

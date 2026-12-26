@@ -9,10 +9,9 @@ from certwatch.api.api_messages import (
     ASSETS_DUE_SOON_PATH,
     ASSETS_OVERDUE_PATH,
     ASSETS_PATH,
-    OWNERS_PATH,
 )
 from certwatch.domain.asset_values import EXPIRY_STATUS_DUE_SOON, EXPIRY_STATUS_OVERDUE
-from tests.api_fakes import api_client
+from tests.api_fakes import api_client, seed_owner_and_project
 from tests.asset_builders import valid_new_asset
 from tests.asset_fakes import DEFAULT_OWNER_EMAIL, DEFAULT_OWNER_NAME
 
@@ -111,8 +110,5 @@ def _client_with_mixed_expiry_assets() -> TestClient:
 
 def _client_with_owner() -> TestClient:
     client = api_client()
-    client.post(
-        OWNERS_PATH,
-        json={"name": DEFAULT_OWNER_NAME, "email": DEFAULT_OWNER_EMAIL},
-    )
+    seed_owner_and_project(client, DEFAULT_OWNER_NAME, DEFAULT_OWNER_EMAIL)
     return client

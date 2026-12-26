@@ -3,6 +3,8 @@
 import uvicorn
 
 from certwatch.api.app import create_app
+from certwatch.config import load_settings
+from certwatch.db.schema import initialize_schema
 from certwatch.errors import CertWatchError
 from certwatch.service_wiring import build_services
 
@@ -12,6 +14,7 @@ ERROR_PREFIX = "Error: "
 
 
 def start_api() -> None:
+    initialize_schema(load_settings())
     uvicorn.run(
         create_app(build_services()),
         host=API_HOST,

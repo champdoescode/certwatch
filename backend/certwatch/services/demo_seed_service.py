@@ -1,4 +1,4 @@
-"""Load fake owners, assets, and one renewal for local demos."""
+"""Load fake owners, projects, assets, and one renewal for local demos."""
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -9,24 +9,30 @@ from certwatch.domain.demo_seed import DemoSeedResult
 from certwatch.domain.demo_seed_errors import DemoSeedError
 from certwatch.domain.renewal import RenewalRequest
 from certwatch.services.asset_service import AssetService
+from certwatch.services.auth_service import AuthService
 from certwatch.services.demo_seed_data import (
     DEMO_ASSETS,
+    DEMO_OWNER_PASSWORD,
     DEMO_OWNERS,
     DEMO_RENEWALS,
     DemoAsset,
     DemoRenewal,
 )
 from certwatch.services.owner_service import OwnerService
+from certwatch.services.project_service import ProjectService
 from certwatch.services.renewal_service import RenewalService
 
 MISSING_DEMO_OWNER = "Demo owner email is missing: {email}"
 MISSING_DEMO_ASSET = "Demo asset is missing: {name}"
+MISSING_DEMO_PROJECT = "Demo project is missing: {name}"
 
 
 @dataclass(frozen=True)
 class DemoSeedDependencies:
     owners: OwnerService
     assets: AssetService
+    projects: ProjectService
+    auth: AuthService
     renewals: RenewalService
     clock: Clock
 
@@ -35,13 +41,16 @@ class DemoSeedService:
     def __init__(self, dependencies: DemoSeedDependencies) -> None:
         self._owners = dependencies.owners
         self._assets = dependencies.assets
+        self._projects = dependencies.projects
+        self._auth = dependencies.auth
         self._renewals = dependencies.renewals
         self._clock = dependencies.clock
 
     def load_demo_data(self) -> DemoSeedResult:
         today = self._clock.today()
         owner_ids_by_email = self._add_owners()
-        assets_by_name = self._add_assets(today, owner_ids_by_email)
+        project_ids = self._add_projects(owner_ids_by_email)
+        assets_by_name = self._add_assets(today, owner_ids_by_email, project_ids)
         self._record_renewals(today, assets_by_name)
         return DemoSeedResult(
             owner_count=len(DEMO_OWNERS),
@@ -53,16 +62,33 @@ class DemoSeedService:
         owner_ids_by_email: dict[str, int] = {}
         for demo_owner in DEMO_OWNERS:
             owner = self._owners.add_owner(demo_owner.name, demo_owner.email)
+            self._auth.add_owner_account(owner, DEMO_OWNER_PASSWORD)
             owner_ids_by_email[owner.email] = owner.id
         return owner_ids_by_email
 
+    def _add_projects(
+        self, owner_ids_by_email: dict[str, int]
+    ) -> dict[tuple[int, str], int]:
+        project_ids: dict[tuple[int, str], int] = {}
+        for demo_asset in DEMO_ASSETS:
+            owner_id = _owner_id(owner_ids_by_email, demo_asset.owner_email)
+            key = (owner_id, demo_asset.project_name)
+            if key in project_ids:
+                continue
+            project = self._projects.add_project(demo_asset.project_name, owner_id)
+            project_ids[key] = project.id
+        return project_ids
+
     def _add_assets(
-        self, today: date, owner_ids_by_email: dict[str, int]
+        self,
+        today: date,
+        owner_ids_by_email: dict[str, int],
+        project_ids: dict[tuple[int, str], int],
     ) -> dict[str, Asset]:
         assets_by_name: dict[str, Asset] = {}
         for demo_asset in DEMO_ASSETS:
             saved_asset = self._assets.add_asset(
-                _new_asset(demo_asset, today, owner_ids_by_email)
+                _new_asset(demo_asset, today, owner_ids_by_email, project_ids)
             )
             assets_by_name[saved_asset.name] = saved_asset
         return assets_by_name
@@ -79,13 +105,16 @@ def _new_asset(
     demo_asset: DemoAsset,
     today: date,
     owner_ids_by_email: dict[str, int],
+    project_ids: dict[tuple[int, str], int],
 ) -> NewAsset:
+    owner_id = _owner_id(owner_ids_by_email, demo_asset.owner_email)
     return NewAsset(
         name=demo_asset.name,
         asset_type=demo_asset.asset_type,
         environment=demo_asset.environment,
         expiry_date=_expiry_date(today, _initial_expiry_offset(demo_asset)),
-        owner_id=_owner_id(owner_ids_by_email, demo_asset.owner_email),
+        owner_id=owner_id,
+        project_id=_project_id(project_ids, owner_id, demo_asset.project_name),
         service_name=demo_asset.service_name,
         notes=demo_asset.notes,
     )
@@ -112,6 +141,15 @@ def _owner_id(owner_ids_by_email: dict[str, int], email: str) -> int:
     if email not in owner_ids_by_email:
         raise DemoSeedError(MISSING_DEMO_OWNER.format(email=email))
     return owner_ids_by_email[email]
+
+
+def _project_id(
+    project_ids: dict[tuple[int, str], int], owner_id: int, name: str
+) -> int:
+    key = (owner_id, name)
+    if key not in project_ids:
+        raise DemoSeedError(MISSING_DEMO_PROJECT.format(name=name))
+    return project_ids[key]
 
 
 def _asset_named(assets_by_name: dict[str, Asset], name: str) -> Asset:

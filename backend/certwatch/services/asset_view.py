@@ -5,7 +5,10 @@ from certwatch.domain.expiry import ExpiryClassification
 
 
 def classified_asset_view(
-    asset: Asset, owner_name: str, classification: ExpiryClassification
+    asset: Asset,
+    owner_name: str,
+    project_name: str,
+    classification: ExpiryClassification,
 ) -> AssetView:
     return AssetView(
         id=asset.id,
@@ -15,6 +18,8 @@ def classified_asset_view(
         expiry_date=asset.expiry_date,
         owner_id=asset.owner_id,
         owner_name=owner_name,
+        project_id=asset.project_id,
+        project_name=project_name,
         service_name=asset.service_name,
         notes=asset.notes,
         status=asset.status,

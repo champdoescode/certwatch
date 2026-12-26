@@ -5,14 +5,10 @@ from http import HTTPStatus
 
 from fastapi.testclient import TestClient
 
-from certwatch.api.api_messages import (
-    ASSET_RENEWALS_PATH,
-    ASSETS_PATH,
-    OWNERS_PATH,
-)
+from certwatch.api.api_messages import ASSET_RENEWALS_PATH, ASSETS_PATH
 from certwatch.domain.asset_errors import AssetNotFoundError
 from certwatch.services.renewal_messages import NEW_EXPIRY_MUST_BE_LATER
-from tests.api_fakes import api_client
+from tests.api_fakes import api_client, seed_owner_and_project
 from tests.asset_builders import DEFAULT_EXPIRY_DATE, valid_new_asset
 from tests.asset_fakes import DEFAULT_OWNER_EMAIL, DEFAULT_OWNER_NAME, TEST_TODAY
 
@@ -117,10 +113,7 @@ def test_renewal_history_returns_not_found_for_a_missing_asset() -> None:
 
 def _client_with_asset() -> TestClient:
     client = api_client()
-    client.post(
-        OWNERS_PATH,
-        json={"name": DEFAULT_OWNER_NAME, "email": DEFAULT_OWNER_EMAIL},
-    )
+    seed_owner_and_project(client, DEFAULT_OWNER_NAME, DEFAULT_OWNER_EMAIL)
     client.post(ASSETS_PATH, json=asdict(valid_new_asset()))
     return client
 

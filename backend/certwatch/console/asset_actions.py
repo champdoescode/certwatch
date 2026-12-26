@@ -37,17 +37,20 @@ from certwatch.domain.asset import (
     AssetView,
     NewAsset,
 )
+from certwatch.service_wiring import AppServices
 from certwatch.services import AssetService, OwnerService
 
+CONSOLE_PROJECT_NAME = "General"
 
-def add_asset(owners: OwnerService, assets: AssetService) -> None:
-    owner_list = owners.list_owners()
+
+def add_asset(services: AppServices) -> None:
+    owner_list = services.owners.list_owners()
     if not owner_list:
         print(NEED_OWNER_MESSAGE)
         return
     print(OWNERS_HEADING)
     print_owners(owner_list)
-    asset = assets.add_asset(_read_new_asset())
+    asset = services.assets.add_asset(_read_new_asset(services))
     _print_saved_asset(asset)
 
 
@@ -96,13 +99,15 @@ def _print_owner_choices(owners: OwnerService) -> None:
     print_owners(owners.list_owners())
 
 
-def _read_new_asset() -> NewAsset:
+def _read_new_asset(services: AppServices) -> NewAsset:
+    owner_id = read_owner_id()
     return NewAsset(
         name=input(ADD_NAME_PROMPT),
         asset_type=input(f"{ASSET_TYPE_PROMPT}: "),
         environment=input(f"{ENVIRONMENT_PROMPT}: "),
         expiry_date=input(f"{EXPIRY_DATE_PROMPT}: "),
-        owner_id=read_owner_id(),
+        owner_id=owner_id,
+        project_id=_project_id_for_owner(services, owner_id),
         service_name=input(ADD_SERVICE_PROMPT),
         notes=input(ADD_NOTES_PROMPT),
     )
@@ -121,11 +126,23 @@ def _read_asset_update(current_asset: AssetView) -> AssetUpdate:
             EXPIRY_DATE_PROMPT, current_asset.expiry_date
         ),
         owner_id=read_owner_id_keeping_current(current_asset.owner_id),
+        project_id=current_asset.project_id,
         service_name=read_text_keeping_current(
             SERVICE_NAME_PROMPT, current_asset.service_name
         ),
         notes=read_text_keeping_current(NOTES_PROMPT, current_asset.notes),
     )
+
+
+def _project_id_for_owner(services: AppServices, owner_id: int) -> int:
+    existing = [
+        project
+        for project in services.projects.list_projects_for_console()
+        if project.owner_id == owner_id
+    ]
+    if existing:
+        return existing[0].id
+    return services.projects.add_project(CONSOLE_PROJECT_NAME, owner_id).id
 
 
 def _print_saved_asset(asset: Asset) -> None:
