@@ -1,5 +1,8 @@
 """In-memory application services for HTTP API tests."""
 
+from fastapi.testclient import TestClient
+
+from certwatch.api.app import create_app
 from certwatch.service_wiring import AppServices
 from certwatch.services.asset_service import AssetService
 from certwatch.services.demo_seed_service import (
@@ -45,3 +48,7 @@ def app_services() -> AppServices:
             )
         ),
     )
+
+
+def api_client() -> TestClient:
+    return TestClient(create_app(app_services()))
