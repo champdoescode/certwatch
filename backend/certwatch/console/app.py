@@ -58,8 +58,8 @@ from certwatch.console.report_actions import (
     show_report_by_owner,
     show_summary_report,
 )
-from certwatch.console.service_wiring import ConsoleServices, build_console_services
 from certwatch.errors import CertWatchError
+from certwatch.service_wiring import AppServices, build_services
 
 
 def run_console() -> None:
@@ -70,7 +70,7 @@ def run_console() -> None:
 
 
 def _run_console_loop() -> None:
-    services = build_console_services()
+    services = build_services()
     print(APP_TITLE)
     while True:
         _print_menu()
@@ -101,14 +101,14 @@ def _print_menu() -> None:
     print(f"{EXIT}. {EXIT_LABEL}")
 
 
-def _handle_choice(services: ConsoleServices, choice: str) -> None:
+def _handle_choice(services: AppServices, choice: str) -> None:
     try:
         _run_choice(services, choice)
     except CertWatchError as error:
         print(f"{ERROR_PREFIX}{error}")
 
 
-def _run_choice(services: ConsoleServices, choice: str) -> None:
+def _run_choice(services: AppServices, choice: str) -> None:
     action = _menu_actions().get(choice)
     if action is None:
         print(_invalid_choice_message())
@@ -116,7 +116,7 @@ def _run_choice(services: ConsoleServices, choice: str) -> None:
     action(services)
 
 
-def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
+def _menu_actions() -> dict[str, Callable[[AppServices], None]]:
     return {
         ADD_OWNER: _add_owner,
         LIST_OWNERS: _list_owners,
@@ -136,63 +136,63 @@ def _menu_actions() -> dict[str, Callable[[ConsoleServices], None]]:
     }
 
 
-def _add_owner(services: ConsoleServices) -> None:
+def _add_owner(services: AppServices) -> None:
     add_owner(services.owners)
 
 
-def _list_owners(services: ConsoleServices) -> None:
+def _list_owners(services: AppServices) -> None:
     list_owners(services.owners)
 
 
-def _add_asset(services: ConsoleServices) -> None:
+def _add_asset(services: AppServices) -> None:
     add_asset(services.owners, services.assets)
 
 
-def _list_assets(services: ConsoleServices) -> None:
+def _list_assets(services: AppServices) -> None:
     list_assets(services.assets)
 
 
-def _view_asset(services: ConsoleServices) -> None:
+def _view_asset(services: AppServices) -> None:
     view_asset(services.assets)
 
 
-def _update_asset(services: ConsoleServices) -> None:
+def _update_asset(services: AppServices) -> None:
     update_asset(services.owners, services.assets)
 
 
-def _list_due_soon_assets(services: ConsoleServices) -> None:
+def _list_due_soon_assets(services: AppServices) -> None:
     list_due_soon_assets(services.assets)
 
 
-def _list_overdue_assets(services: ConsoleServices) -> None:
+def _list_overdue_assets(services: AppServices) -> None:
     list_overdue_assets(services.assets)
 
 
-def _renew_asset(services: ConsoleServices) -> None:
+def _renew_asset(services: AppServices) -> None:
     renew_asset(services.assets, services.renewals)
 
 
-def _view_renewal_history(services: ConsoleServices) -> None:
+def _view_renewal_history(services: AppServices) -> None:
     view_renewal_history(services.assets, services.renewals)
 
 
-def _reassign_owner(services: ConsoleServices) -> None:
+def _reassign_owner(services: AppServices) -> None:
     reassign_owner(services.owners, services.assets)
 
 
-def _show_summary_report(services: ConsoleServices) -> None:
+def _show_summary_report(services: AppServices) -> None:
     show_summary_report(services.reports)
 
 
-def _show_report_by_owner(services: ConsoleServices) -> None:
+def _show_report_by_owner(services: AppServices) -> None:
     show_report_by_owner(services.owners, services.reports)
 
 
-def _show_report_by_environment(services: ConsoleServices) -> None:
+def _show_report_by_environment(services: AppServices) -> None:
     show_report_by_environment(services.reports)
 
 
-def _load_demo_data(services: ConsoleServices) -> None:
+def _load_demo_data(services: AppServices) -> None:
     load_demo_data(services.demo_seed)
 
 
