@@ -1,6 +1,7 @@
 """Assets table schema."""
 
 from certwatch.db.schema.tables.owners import OWNERS_TABLE
+from certwatch.db.schema.tables.projects import PROJECTS_TABLE
 from certwatch.db.schema.timestamps import (
     timestamp_columns_sql,
     timestamp_migration_statements,
@@ -8,6 +9,7 @@ from certwatch.db.schema.timestamps import (
 from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 
 ASSETS_TABLE = "assets"
+BACKFILL_PROJECT_NAME = "General"
 
 CREATE_ASSETS_TABLE = f"""
 CREATE TABLE IF NOT EXISTS {ASSETS_TABLE} (
@@ -17,6 +19,7 @@ CREATE TABLE IF NOT EXISTS {ASSETS_TABLE} (
     environment TEXT NOT NULL,
     expiry_date TEXT NOT NULL,
     owner_id INTEGER NOT NULL REFERENCES {OWNERS_TABLE}(id),
+    project_id INTEGER NOT NULL REFERENCES {PROJECTS_TABLE}(id),
     service_name TEXT NOT NULL,
     notes TEXT,
     status TEXT NOT NULL DEFAULT '{LIFECYCLE_STATUS_ACTIVE}',
@@ -24,6 +27,43 @@ CREATE TABLE IF NOT EXISTS {ASSETS_TABLE} (
 )
 """
 
+ADD_ASSET_PROJECT_ID = (
+    f"ALTER TABLE {ASSETS_TABLE} "
+    f"ADD COLUMN IF NOT EXISTS project_id INTEGER REFERENCES {PROJECTS_TABLE}(id)"
+)
+
+BACKFILL_GENERAL_PROJECTS = f"""
+INSERT INTO {PROJECTS_TABLE} (name, owner_id)
+SELECT DISTINCT '{BACKFILL_PROJECT_NAME}', {ASSETS_TABLE}.owner_id
+FROM {ASSETS_TABLE}
+WHERE {ASSETS_TABLE}.project_id IS NULL
+AND NOT EXISTS (
+    SELECT 1 FROM {PROJECTS_TABLE}
+    WHERE {PROJECTS_TABLE}.owner_id = {ASSETS_TABLE}.owner_id
+    AND {PROJECTS_TABLE}.name = '{BACKFILL_PROJECT_NAME}'
+)
+"""
+
+BACKFILL_ASSET_PROJECT_IDS = f"""
+UPDATE {ASSETS_TABLE}
+SET project_id = {PROJECTS_TABLE}.id
+FROM {PROJECTS_TABLE}
+WHERE {ASSETS_TABLE}.project_id IS NULL
+AND {PROJECTS_TABLE}.owner_id = {ASSETS_TABLE}.owner_id
+AND {PROJECTS_TABLE}.name = '{BACKFILL_PROJECT_NAME}'
+"""
+
+REQUIRE_ASSET_PROJECT_ID = (
+    f"ALTER TABLE {ASSETS_TABLE} ALTER COLUMN project_id SET NOT NULL"
+)
+
 
 def assets_schema_statements() -> tuple[str, ...]:
-    return (CREATE_ASSETS_TABLE, *timestamp_migration_statements(ASSETS_TABLE))
+    return (
+        CREATE_ASSETS_TABLE,
+        ADD_ASSET_PROJECT_ID,
+        BACKFILL_GENERAL_PROJECTS,
+        BACKFILL_ASSET_PROJECT_IDS,
+        REQUIRE_ASSET_PROJECT_ID,
+        *timestamp_migration_statements(ASSETS_TABLE),
+    )

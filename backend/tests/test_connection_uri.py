@@ -1,7 +1,12 @@
 """Checks for PostgreSQL connection URI encoding."""
 
 from certwatch.config.settings import Settings
-from certwatch.config.settings_keys import DEFAULT_DB_PORT, DEFAULT_DUE_SOON_DAYS
+from certwatch.config.settings_keys import (
+    DEFAULT_ADMIN_NAME,
+    DEFAULT_DB_PORT,
+    DEFAULT_DUE_SOON_DAYS,
+    DEFAULT_TOKEN_HOURS,
+)
 from certwatch.db.connection import build_connection_uri
 
 
@@ -32,4 +37,8 @@ def _settings(
         db_user=db_user,
         db_password=db_password,
         due_soon_days=DEFAULT_DUE_SOON_DAYS,
+        token_hours=DEFAULT_TOKEN_HOURS,
+        admin_name=DEFAULT_ADMIN_NAME,
+        admin_email="",
+        admin_password="",
     )

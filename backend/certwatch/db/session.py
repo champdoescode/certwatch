@@ -1,5 +1,6 @@
 """PostgreSQL session boundary that hides psycopg types."""
 
+from datetime import datetime
 from typing import Protocol
 
 import psycopg
@@ -39,6 +40,21 @@ class DatabaseRow:
         if value is None:
             return ""
         return str(value)
+
+    def optional_integer(self, column: str) -> int | None:
+        value = self._values[column]
+        if value is None:
+            return None
+        return int(value)
+
+    def flag(self, column: str) -> bool:
+        return bool(self._values[column])
+
+    def moment(self, column: str) -> datetime:
+        value = self._values[column]
+        if isinstance(value, datetime):
+            return value
+        return datetime.fromisoformat(str(value))
 
 
 class QueryCursor(Protocol):

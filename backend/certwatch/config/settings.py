@@ -12,12 +12,18 @@ from certwatch.config.settings_keys import (
     DB_PASSWORD_KEY,
     DB_PORT_KEY,
     DB_USER_KEY,
+    ADMIN_EMAIL_KEY,
+    ADMIN_NAME_KEY,
+    ADMIN_PASSWORD_KEY,
+    DEFAULT_ADMIN_NAME,
     DEFAULT_DB_PORT,
     DEFAULT_DUE_SOON_DAYS,
+    DEFAULT_TOKEN_HOURS,
     DUE_SOON_DAYS_KEY,
     ENV_FILE_NAME,
     MINIMUM_POSITIVE_VALUE,
     REQUIRED_DATABASE_KEYS,
+    TOKEN_HOURS_KEY,
 )
 from certwatch.errors import CertWatchError
 
@@ -34,6 +40,10 @@ class Settings:
     db_user: str
     db_password: str
     due_soon_days: int
+    token_hours: int
+    admin_name: str
+    admin_email: str
+    admin_password: str
 
 
 def load_settings() -> Settings:
@@ -56,6 +66,10 @@ def _load_settings_from_path(env_file_path: Path) -> Settings:
         db_user=os.environ[DB_USER_KEY],
         db_password=os.environ[DB_PASSWORD_KEY],
         due_soon_days=_read_positive_int(DUE_SOON_DAYS_KEY, DEFAULT_DUE_SOON_DAYS),
+        token_hours=_read_positive_int(TOKEN_HOURS_KEY, DEFAULT_TOKEN_HOURS),
+        admin_name=_read_optional_text(ADMIN_NAME_KEY, DEFAULT_ADMIN_NAME),
+        admin_email=_read_optional_text(ADMIN_EMAIL_KEY, ""),
+        admin_password=_read_optional_text(ADMIN_PASSWORD_KEY, ""),
     )
 
 
@@ -76,6 +90,13 @@ def _missing_keys_message(missing_keys: list[str]) -> str:
         f"Missing required environment variables: {missing_list}. "
         f"Copy .env.example to .env and fill in the values."
     )
+
+
+def _read_optional_text(key: str, default: str) -> str:
+    raw_value = os.getenv(key)
+    if raw_value is None or raw_value.strip() == "":
+        return default
+    return raw_value.strip()
 
 
 def _read_positive_int(key: str, default: int) -> int:

@@ -1,17 +1,21 @@
 """Console actions for owner management."""
 
 from certwatch.domain.owner import Owner
+from certwatch.service_wiring import AppServices
 from certwatch.services import OwnerService
 
 NAME_PROMPT = "Name: "
 EMAIL_PROMPT = "Email: "
+PASSWORD_PROMPT = "Password: "
 NO_OWNERS_MESSAGE = "No owners yet."
 
 
-def add_owner(service: OwnerService) -> None:
+def add_owner(services: AppServices) -> None:
     name = input(NAME_PROMPT)
     email = input(EMAIL_PROMPT)
-    owner = service.add_owner(name, email)
+    password = input(PASSWORD_PROMPT)
+    owner = services.owners.add_owner(name, email)
+    services.auth.add_owner_account(owner, password)
     print(f"Saved owner #{owner.id}: {owner.name} <{owner.email}>")
 
 

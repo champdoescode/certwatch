@@ -70,6 +70,9 @@ class DemoOwner:
     email: str
 
 
+DEMO_OWNER_PASSWORD = "certwatch"
+
+
 @dataclass(frozen=True)
 class DemoAsset:
     name: str
@@ -79,6 +82,10 @@ class DemoAsset:
     owner_email: str
     service_name: str
     notes: str = ""
+
+    @property
+    def project_name(self) -> str:
+        return self.service_name
 
 
 @dataclass(frozen=True)

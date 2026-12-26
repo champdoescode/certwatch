@@ -1,9 +1,12 @@
 """Checks for PostgreSQL schema bootstrap."""
 
 from certwatch.db.schema import (
+    ACCESS_TOKENS_TABLE,
+    ACCOUNTS_TABLE,
     ASSETS_TABLE,
     CREATED_AT_COLUMN,
     OWNERS_TABLE,
+    PROJECTS_TABLE,
     RENEWALS_TABLE,
     SCHEMA_STATEMENTS,
     TRACKED_TABLES,
@@ -15,9 +18,9 @@ from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 FORBIDDEN_SECRET_COLUMNS = (
     "secret_value",
     "token_value",
-    "password",
     "private_key",
 )
+RAW_PASSWORD_COLUMN = "password TEXT"
 CREATE_TABLE_PREFIX = "create table"
 
 
@@ -37,6 +40,9 @@ def test_schema_creates_owners_assets_and_renewals_tables() -> None:
     schema_sql = "\n".join(SCHEMA_STATEMENTS).lower()
 
     assert f"create table if not exists {OWNERS_TABLE}" in schema_sql
+    assert f"create table if not exists {PROJECTS_TABLE}" in schema_sql
+    assert f"create table if not exists {ACCOUNTS_TABLE}" in schema_sql
+    assert f"create table if not exists {ACCESS_TOKENS_TABLE}" in schema_sql
     assert f"create table if not exists {ASSETS_TABLE}" in schema_sql
     assert f"create table if not exists {RENEWALS_TABLE}" in schema_sql
 
@@ -73,6 +79,8 @@ def test_schema_does_not_store_secret_value_columns() -> None:
 
     for column_name in FORBIDDEN_SECRET_COLUMNS:
         assert column_name not in schema_sql
+    assert RAW_PASSWORD_COLUMN not in schema_sql
+    assert "password_hash" in schema_sql
 
 
 def test_schema_defaults_new_assets_to_active() -> None:

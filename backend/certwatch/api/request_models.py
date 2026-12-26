@@ -9,6 +9,17 @@ from certwatch.domain.renewal import RenewalRequest
 class OwnerCreateRequest(BaseModel):
     name: str
     email: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class ProjectCreateRequest(BaseModel):
+    name: str
+    owner_id: int | None = None
 
 
 class AssetWriteRequest(BaseModel):
@@ -17,6 +28,7 @@ class AssetWriteRequest(BaseModel):
     environment: str
     expiry_date: str
     owner_id: int
+    project_id: int
     service_name: str
     notes: str = ""
 

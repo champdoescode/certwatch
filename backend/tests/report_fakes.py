@@ -16,6 +16,7 @@ from tests.asset_fakes import (
     default_expiry_classifier,
 )
 from tests.owner_fakes import InMemoryOwnerLookup
+from tests.project_fakes import projects_with_default
 
 BOB_OWNER_ID = 2
 CARA_OWNER_ID = 3
@@ -47,10 +48,11 @@ def harness_with_named_owners(today: date = TEST_TODAY) -> ReportHarness:
 
 def _harness(owners: InMemoryOwnerLookup, today: date) -> ReportHarness:
     assets = InMemoryAssetRepository()
+    projects = projects_with_default()
     classifier = default_expiry_classifier(today)
     return ReportHarness(
-        reports=ReportService(assets, owners, classifier),
-        assets=asset_service(assets, owners, today),
+        reports=ReportService(assets, owners, projects, classifier),
+        assets=asset_service(assets, owners, today, projects),
     )
 
 

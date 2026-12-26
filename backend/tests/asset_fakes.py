@@ -9,10 +9,11 @@ from certwatch.domain.asset_errors import AssetNotFoundError
 from certwatch.domain.asset_values import LIFECYCLE_STATUS_ACTIVE
 from certwatch.domain.owner import Owner
 from certwatch.policies.expiry_policy import DefaultExpiryPolicy
-from certwatch.services.asset_service import AssetService
+from certwatch.services.asset_service import AssetService, AssetServiceDependencies
 from certwatch.services.expiry_classifier import ExpiryClassifier
 from tests.fixed_clock import FixedClock
 from tests.owner_fakes import InMemoryOwnerLookup
+from tests.project_fakes import InMemoryProjectRepository, projects_with_default
 
 DEFAULT_OWNER_ID = 1
 DEFAULT_OWNER_NAME = "Alice Platform"
@@ -33,6 +34,7 @@ class InMemoryAssetRepository:
             environment=new_asset.environment,
             expiry_date=new_asset.expiry_date,
             owner_id=new_asset.owner_id,
+            project_id=new_asset.project_id,
             service_name=new_asset.service_name,
             notes=new_asset.notes,
             status=LIFECYCLE_STATUS_ACTIVE,
@@ -86,8 +88,17 @@ def asset_service(
     assets: InMemoryAssetRepository,
     owners: InMemoryOwnerLookup,
     today: date = TEST_TODAY,
+    projects: InMemoryProjectRepository | None = None,
 ) -> AssetService:
-    return AssetService(assets, owners, default_expiry_classifier(today))
+    project_store = projects if projects is not None else projects_with_default()
+    return AssetService(
+        AssetServiceDependencies(
+            assets=assets,
+            owners=owners,
+            projects=project_store,
+            expiry=default_expiry_classifier(today),
+        )
+    )
 
 
 def service_with_owner() -> AssetService:
@@ -110,6 +121,7 @@ def _updated_asset(asset: Asset, asset_update: AssetUpdate) -> Asset:
         environment=asset_update.environment,
         expiry_date=asset_update.expiry_date,
         owner_id=asset_update.owner_id,
+        project_id=asset_update.project_id,
         service_name=asset_update.service_name,
         notes=asset_update.notes,
         status=asset.status,

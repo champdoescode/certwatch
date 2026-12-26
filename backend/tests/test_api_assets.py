@@ -6,7 +6,7 @@ from http import HTTPStatus
 
 from fastapi.testclient import TestClient
 
-from certwatch.api.api_messages import ASSET_PATH, ASSETS_PATH, OWNERS_PATH
+from certwatch.api.api_messages import ASSET_PATH, ASSETS_PATH
 from certwatch.domain.asset_errors import AssetNotFoundError
 from certwatch.domain.asset_values import (
     ASSET_TYPE_API_TOKEN,
@@ -16,7 +16,7 @@ from certwatch.domain.asset_values import (
 )
 from certwatch.domain.owner_errors import OwnerNotFoundError
 from certwatch.services.asset_messages import EMPTY_ASSET_NAME
-from tests.api_fakes import api_client
+from tests.api_fakes import api_client, seed_owner_and_project
 from tests.asset_builders import (
     DEFAULT_ASSET_NAME,
     DEFAULT_EXPIRY_DATE,
@@ -63,7 +63,7 @@ def test_add_asset_rejects_an_empty_name() -> None:
 
 
 def test_add_asset_returns_not_found_for_a_missing_owner() -> None:
-    client = api_client()
+    client = _client_with_owner()
 
     response = client.post(
         ASSETS_PATH, json=asdict(valid_new_asset(owner_id=MISSING_OWNER_ID))
@@ -155,10 +155,7 @@ def test_update_asset_returns_not_found_for_a_missing_asset() -> None:
 
 def _client_with_owner() -> TestClient:
     client = api_client()
-    client.post(
-        OWNERS_PATH,
-        json={"name": DEFAULT_OWNER_NAME, "email": DEFAULT_OWNER_EMAIL},
-    )
+    seed_owner_and_project(client, DEFAULT_OWNER_NAME, DEFAULT_OWNER_EMAIL)
     return client
 
 

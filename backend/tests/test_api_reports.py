@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 
 from certwatch.api.api_messages import (
     ASSETS_PATH,
-    OWNERS_PATH,
     REPORTS_ENVIRONMENT_PATH,
     REPORTS_OWNER_PATH,
     REPORTS_SUMMARY_PATH,
@@ -15,7 +14,7 @@ from certwatch.api.api_messages import (
 from certwatch.domain.asset_values import ENVIRONMENT_PROD, ENVIRONMENT_QA
 from certwatch.domain.owner_errors import OwnerNotFoundError
 from certwatch.services.asset_messages import ASSET_ENVIRONMENT_FIELD
-from tests.api_fakes import api_client
+from tests.api_fakes import api_client, seed_owner_and_project
 from tests.asset_builders import valid_new_asset
 from tests.asset_fakes import DEFAULT_OWNER_EMAIL, DEFAULT_OWNER_NAME
 
@@ -112,10 +111,7 @@ def test_environment_report_rejects_an_unknown_environment() -> None:
 
 def _client_with_owner() -> TestClient:
     client = api_client()
-    client.post(
-        OWNERS_PATH,
-        json={"name": DEFAULT_OWNER_NAME, "email": DEFAULT_OWNER_EMAIL},
-    )
+    seed_owner_and_project(client, DEFAULT_OWNER_NAME, DEFAULT_OWNER_EMAIL)
     return client
 
 
